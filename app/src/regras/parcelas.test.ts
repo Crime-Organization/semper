@@ -4,7 +4,7 @@ import type { ParaReceber, RecebimentoGravado } from '../dados/tipos';
 import { dividirRecebimento } from './financeiro';
 import {
   avisoDaSoma, chegouAoAssinado, desmarcarSocio, periodoAtualDoSocio, cruzaOutroPeriodo, dadosDaParcela, dadosDaParcelaImportada, errosDaParcelaImportada, formDaParcelaImportada, dadosDoRecebimento, dadosDoSocio, divisaoGravada, eraSocio, errosDaParcela, errosDoFormDeRecebimento, errosDoSocio, formDaParcela, linhasDaDivisao, nomesDoRecebimento,
-  numeroDaParcela, parcelasDoContrato, partesDoRecebimento, periodoDoSocio, previaDoRecebimento, recebimentoNovo, parcelaAntiga, resumoDasParcelas, situacaoDaParcela, somarMeses
+  numerarParcelas, numeroDaParcela, parcelasDoContrato, partesDoRecebimento, periodoDoSocio, previaDoRecebimento, recebimentoNovo, parcelaAntiga, resumoDasParcelas, situacaoDaParcela, somarMeses
 } from './parcelas';
 
 const HOJE = '2026-11-10';
@@ -408,5 +408,39 @@ describe('O número da parcela, como na planilha', () => {
   ] as const)('dado a parcela %d de um contrato com %s parcelas (maior conhecida: %s), quando aparece, então mostra %s', (numero, total, maior, texto) => {
     // Então
     expect(numeroDaParcela(numero, total, maior)).toBe(texto);
+  });
+});
+
+describe('A numeração das parcelas (#446)', () => {
+  const parcela = (id: string, numero: number, vencimento: string, excluida = false) => ({ id, numero, vencimento, excluido_em: excluida ? '2026-11-01T10:00:00Z' : null });
+  const numeros = (lista: ReturnType<typeof parcela>[]) => Object.fromEntries(numerarParcelas(lista));
+
+  it('dado um contrato com a parcela 1 excluída e outras 4, quando numera, então as 4 são 1 a 4 e a excluída fica depois', () => {
+    // Dado
+    const lista = [parcela('x', 1, '2026-01-10', true), parcela('a', 2, '2026-02-10'), parcela('b', 3, '2026-03-10'), parcela('c', 4, '2026-04-10'), parcela('d', 5, '2026-05-10')];
+    // Então
+    expect(numeros(lista)).toEqual({ a: 1, b: 2, c: 3, d: 4, x: 5 });
+  });
+
+  it('dado a parcela 2 excluída, quando ela volta, então retoma o lugar pelo vencimento, sem repetir número', () => {
+    // Dado: depois de excluir, a 2 ficou com o número 4, fora do caminho
+    const lista = [parcela('a', 1, '2026-01-10'), parcela('b', 4, '2026-02-10'), parcela('c', 2, '2026-03-10'), parcela('d', 3, '2026-04-10')];
+    // Quando
+    const n = numeros(lista);
+    // Então
+    expect(n).toEqual({ a: 1, b: 2, c: 3, d: 4 });
+    expect(new Set(Object.values(n)).size).toBe(lista.length);
+  });
+
+  it('dado duas parcelas no mesmo dia, quando numera, então fica a ordem de antes', () => {
+    // Então
+    expect(numeros([parcela('b', 2, '2026-01-10'), parcela('a', 1, '2026-01-10')])).toEqual({ a: 1, b: 2 });
+  });
+
+  it('dado o contrato de 4 parcelas renumerado, quando aparece, então o total é 4', () => {
+    // Dado
+    const n = numerarParcelas([parcela('x', 1, '2026-01-10', true), parcela('a', 2, '2026-02-10'), parcela('d', 5, '2026-05-10'), parcela('b', 3, '2026-03-10'), parcela('c', 4, '2026-04-10')]);
+    // Então
+    expect(numeroDaParcela(n.get('d')!, 4, Math.max(n.get('a')!, n.get('b')!, n.get('c')!, n.get('d')!))).toBe('4/4');
   });
 });

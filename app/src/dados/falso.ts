@@ -29,7 +29,7 @@ import type { AgendasGoogle, ProblemaDasAgendas } from './tipos';
 import { CATEGORIAS_DE_ANDAMENTO, categoriaCombina, comCategoriaAcertada, linhaDoAndamento, linhaDoPrazo, porDataDoAndamento } from '../regras/andamentos';
 import { dasDoMes, dividirRecebimento, erroDoDas, PARTE_INTEGRAL } from '../regras/financeiro';
 import { resumoDaConferencia } from '../regras/conferencia';
-import { chegouAoAssinado, cruzaOutroPeriodo, parcelaAntiga, parcelasDoContrato, partesDoRecebimento, periodoDoSocio } from '../regras/parcelas';
+import { chegouAoAssinado, cruzaOutroPeriodo, numerarParcelas, parcelaAntiga, parcelasDoContrato, partesDoRecebimento, periodoDoSocio } from '../regras/parcelas';
 import { datasDoPainel, ITENS_POR_LISTA, SEM_FASE, ULTIMOS_ANDAMENTOS } from '../regras/painelProcessos';
 import { periodoDosGraficos } from '../regras/graficosDeProcessos';
 import { daPessoa } from '../regras/filtroDoPainel';
@@ -1631,7 +1631,14 @@ function novaParcela(contratoId: string, dados: { vencimento: string; valor: num
   const numero = Math.max(0, ...bd.parcelas!.filter(p => p.contrato_id === contratoId).map(p => p.numero)) + 1;
   const p: ParcelaGuardada = { id: novoId(), contrato_id: contratoId, numero, ...dados, recebimento_id: null, recebida_em: null, recebido: null, excluido_em: null };
   bd.parcelas!.push(p);
+  renumerarParcelas(contratoId);
   return p;
+}
+/** Como privado.numerar_parcelas (#446): as que valem, 1, 2, 3… pelo vencimento; as excluídas, depois. */
+function renumerarParcelas(contratoId: string) {
+  const doContrato = bd.parcelas!.filter(p => p.contrato_id === contratoId);
+  const numeros = numerarParcelas(doContrato);
+  doContrato.forEach(p => { p.numero = numeros.get(p.id)!; });
 }
 const historicoDaParcela = (contratoId: string, alteracoes: Historico['alteracoes']) => {
   bd.historicoParcelas!.unshift({ id: Date.now() + Math.random(), contrato_id: contratoId, alteracoes, feito_por: eu, em: agora() });
@@ -5402,7 +5409,7 @@ export const SD: Dados = {
     if (dados.valor !== p.valor) alteracoes[`Parcela ${p.numero}: valor`] = { de: fmtCentavos(p.valor), para: fmtCentavos(dados.valor) };
     if (dados.vencimento !== p.vencimento) alteracoes[`Parcela ${p.numero}: vencimento`] = { de: fmtData(p.vencimento), para: fmtData(dados.vencimento) };
     if (Object.keys(alteracoes).length) historicoDaParcela(p.contrato_id, alteracoes);
-    Object.assign(p, dados); auditar('contrato_parcelas', 'alteracao', p); gravar();
+    Object.assign(p, dados); renumerarParcelas(p.contrato_id); auditar('contrato_parcelas', 'alteracao', p); gravar();
     return espera(undefined);
   },
   async parcelaCorrigirImportada(id, dados) {
@@ -5425,13 +5432,15 @@ export const SD: Dados = {
     const p = acharParcela(id);
     if (p.recebimento_id) return erro('Esta parcela já foi recebida. Estorne o recebimento antes de mudar.');
     if (!p.excluido_em) historicoDaParcela(p.contrato_id, { ['Parcela ' + p.numero]: { de: null, para: 'Excluída' } });
-    p.excluido_em ??= agora(); gravar();
+    p.excluido_em ??= agora(); renumerarParcelas(p.contrato_id); gravar();
     return espera(undefined);
   },
   async parcelaRestaurar(id) {
     const p = acharParcela(id);
-    if (p.excluido_em) historicoDaParcela(p.contrato_id, { ['Parcela ' + p.numero]: { de: null, para: 'Devolvida' } });
-    p.excluido_em = null; gravar();
+    const voltou = !!p.excluido_em;
+    p.excluido_em = null; renumerarParcelas(p.contrato_id);
+    if (voltou) historicoDaParcela(p.contrato_id, { ['Parcela ' + p.numero]: { de: null, para: 'Devolvida' } });
+    gravar();
     return espera(undefined);
   },
   async parcelasGerar(contratoId) {

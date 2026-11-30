@@ -1,0 +1,5 @@
+{
+  "titulo": "Parcelas numeradas sem contar as excluídas",
+  "texto": "A parcela excluída não conta mais na numeração: as que valem aparecem como 1/4, 2/4… pela ordem do vencimento. Os contratos que mostravam números pulados foram corrigidos, e os recebimentos continuam ligados às mesmas parcelas.",
+  "ondeAchar": "Cartão do contrato, seção Honorários, Parcelas; e Financeiro, Direitos."
+}

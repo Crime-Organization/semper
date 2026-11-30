@@ -368,7 +368,7 @@ export const ASSUNTOS: Assunto[] = [
     resumo: 'As parcelas dos contratos (Direitos e Obrigações do Financeiro), o recebimento completo, a divisão entre escritório, responsável e indicação, e os repasses.',
     arquivos: [arquivo('app/src/paginas/financeiro/Parcelas'), arquivo('app/src/paginas/financeiro/Hub'), 'AbasDoFinanceiro', 'APassar', 'Repasses', 'CorrigirRecebimento', 'parcelas', 'recebimento', arquivo('app/src/regras/financeiro'),
       'financeiro_parcelas', 'financeiro_descontos', 'a_passar_quem_paga', 'quem_recebeu_marca_o_pagamento', 'quem_recebeu_marca', 'parcela_antiga_recebida',
-      'corrigir_parcela_importada', 'rapidez_das_parcelas', 'recebimento_completo', 'correcao_de_recebimento'],
+      'corrigir_parcela_importada', 'rapidez_das_parcelas', 'recebimento_completo', 'correcao_de_recebimento', 'numeracao_das_parcelas'],
     tabelas: ['contrato_parcelas', 'contrato_parcelas_historico', 'financeiro_recebimentos', 'financeiro_repasses', 'financeiro_terceiros_pagos',
       'privado.contratos_com_parcelas', 'privado.socio_do_recebimento'],
     dados: ['DadosParcelas'],
@@ -376,7 +376,8 @@ export const ASSUNTOS: Assunto[] = [
     armadilhas: [
       'A divisão de cada recebimento (`regras/financeiro.ts`) foi confirmada pelo escritório com exemplos (`financeiro.test.ts`): mudar uma conta muda Meus valores e Lucros também.',
       'O endereço antigo `/parcelas/` leva a Direitos (`regras/enderecosAntigos.ts`). Direitos e Obrigações são abas do Hub do Financeiro (`paginas/financeiro/Hub.tsx`, `paginas/financeiro/AbasDoFinanceiro.tsx`).',
-      'O excluir contrato em cascata vai a Obrigações e usa a tabela Repasses (`e2e/contrato-exclui-em-cascata.spec.ts`, já no comando abaixo).'
+      'O excluir contrato em cascata vai a Obrigações e usa a tabela Repasses (`e2e/contrato-exclui-em-cascata.spec.ts`, já no comando abaixo).',
+      'O número da parcela (#446) é refeito pelo banco a cada parcela que nasce, sai, volta ou muda de vencimento (`privado.numerar_parcelas`, a mesma conta de `numerarParcelas` em `regras/parcelas.ts`): as que valem são 1, 2, 3… pelo vencimento, e as excluídas ficam depois. Nunca ligue nada pelo número: o recebimento liga pela parcela (`parcela_id`).'
     ],
     testes: ['contrato-exclui-em-cascata', 'topo-do-cartao', 'mais-no-titulo-das-secoes', 'financeiro', 'lucros', 'meus-valores']
   },

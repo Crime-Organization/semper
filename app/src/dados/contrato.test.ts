@@ -4525,8 +4525,8 @@ function contrato(nome: string, abrir: () => Promise<Dados>) {
         // Quando
         await SD.parcelaAtualizar(p.id, { vencimento: '2026-03-20', valor: 60000 });
         await SD.parcelaExcluir(p.id);
-        // Então
-        expect((await SD.parcelasDoContrato(k.id)).map(x => x.numero)).toEqual([2]);
+        // Então: a excluída não conta (#446), e a que fica passa a ser a 1; ao voltar, a devolvida retoma o lugar pelo vencimento
+        expect((await SD.parcelasDoContrato(k.id)).map(x => x.numero)).toEqual([1]);
         await SD.parcelaRestaurar(p.id);
         expect((await SD.parcelasDoContrato(k.id))[0]).toMatchObject({ numero: 1, vencimento: '2026-03-20', valor: 60000 });
         const hist = JSON.stringify(await SD.parcelasHistorico(k.id));
@@ -4536,13 +4536,13 @@ function contrato(nome: string, abrir: () => Promise<Dados>) {
         await expect(SD.parcelaAtualizar(p.id, { vencimento: '2026-03-20', valor: 0 })).rejects.toThrow('formato inválido');
       });
 
-      it('quando a parcela é excluída, então não muda, a número continua, e a nova vem depois', async () => {
+      it('quando a parcela é excluída, então não muda, não conta na numeração (#446), e a nova vem logo depois das que valem', async () => {
         // Dado
         const k = await assinado();
         await SD.parcelaExcluir(k.parcelas[1].id);
         // Então
         await expect(SD.parcelaAtualizar(k.parcelas[1].id, { vencimento: '2026-05-01', valor: 100 })).rejects.toThrow('Esta parcela foi excluída.');
-        expect((await SD.parcelaCriar(k.id, { vencimento: '2026-05-01', valor: 100 })).numero).toBe(3);
+        expect((await SD.parcelaCriar(k.id, { vencimento: '2026-05-01', valor: 100 })).numero).toBe(2);
       });
 
       it('quando recebe, então divide, cria a entrada e a taxa no caixa e o repasse ao responsável', async () => {

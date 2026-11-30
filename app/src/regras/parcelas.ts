@@ -69,6 +69,19 @@ export const situacaoDaParcela = (p: Pick<Parcela, 'recebimento_id' | 'venciment
 export function numeroDaParcela(numero: number, total: number | null | undefined, maiorConhecida = numero): string {
   return `${numero}/${Math.max(total ?? 0, maiorConhecida, numero)}`;
 }
+/**
+ * Os números das parcelas de um contrato (#446), como privado.numerar_parcelas: as que valem são 1, 2, 3… pela ordem do vencimento (no
+ * mesmo dia, pela ordem de antes), e as excluídas ficam com os números seguintes, fora do caminho. A excluída não conta, e a que volta
+ * retoma o lugar pelo vencimento.
+ */
+export function numerarParcelas(lista: (Pick<Parcela, 'id' | 'numero' | 'vencimento'> & { excluido_em: string | null })[]): Map<string, number> {
+  const chave = (p: (typeof lista)[number]) => [p.excluido_em ? 1 : 0, p.excluido_em ? '' : p.vencimento, p.numero, p.id] as const;
+  const ordem = lista.toSorted((a, b) => {
+    const [x, y] = [chave(a), chave(b)];
+    return x[0] - y[0] || x[1].localeCompare(y[1]) || x[2] - y[2] || x[3].localeCompare(y[3]);
+  });
+  return new Map(ordem.map((p, i) => [p.id, i + 1]));
+}
 /** A maior parcela de cada contrato na lista (para "1/N" quando o contrato não diz quantas são). */
 export function maiorParcelaPorContrato(lista: Pick<Parcela, 'contrato_id' | 'numero'>[]): Map<string, number> {
   const maior = new Map<string, number>();
