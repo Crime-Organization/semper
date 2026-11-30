@@ -46,6 +46,9 @@ async function contratoComParcelas(page: Page) {
   return cartao;
 }
 
+/** A pergunta que aparece ao salvar um contrato assinado com outra conta das parcelas (#447). */
+const perguntaDoRefazer = (page: Page) => page.getByRole('dialog', { name: 'Refazer as parcelas em aberto com os valores novos?' });
+
 async function receberPrimeira(cartao: ReturnType<Page['getByRole']>) {
   await cartao.getByRole('button', { name: 'Receber a parcela 1' }).click();
   const form = cartao.getByRole('form', { name: 'Receber a parcela 1' });
@@ -132,6 +135,43 @@ test.describe('Parcelas do contrato', () => {
     await expect(cartao.getByText('5 geradas', { exact: false })).toHaveCount(1);
   });
 
+  test('dado o contrato com parcelas, quando o valor muda e aceita refazer, então as em aberto são refeitas, e o Desfazer volta as de antes (#447)', async ({ page }) => {
+    // Dado: R$ 3.000,00, entrada de R$ 600,00 e mais 4 de R$ 600,00
+    const cartao = await contratoComParcelas(page);
+    const linhas = cartao.getByRole('table', { name: 'Parcelas' }).getByRole('row');
+    await expect(linhas.nth(2)).toContainText(dinheiro('600,00'));
+    // Quando
+    await cartao.getByRole('button', { name: 'Editar' }).click();
+    await cartao.getByLabel('Valor do contrato').fill('3400');
+    await cartao.getByRole('button', { name: 'Salvar', exact: true }).click();
+    await perguntaDoRefazer(page).getByRole('button', { name: 'Refazer' }).click();
+    // Então: a entrada continua, e as outras 4 dividem os R$ 2.800,00
+    await expect(page.getByText('Parcelas refeitas: 5 em aberto.')).toBeVisible();
+    await expect(linhas).toHaveCount(6);
+    await expect(linhas.nth(1)).toContainText(dinheiro('600,00'));
+    await expect(linhas.nth(2)).toContainText(dinheiro('700,00'));
+    await expect(linhas.nth(5)).toContainText('5/5');
+    // Quando desfaz, então voltam as de antes
+    await page.getByRole('button', { name: 'Desfazer' }).last().click();
+    await expect(page.getByText('Desfeito: refazer das parcelas.')).toBeVisible();
+    await expect(linhas.nth(2)).toContainText(dinheiro('600,00'));
+    await expect(linhas).toHaveCount(6);
+  });
+
+  test('dado o contrato com parcelas, quando o valor muda e recusa refazer, então nenhuma parcela muda (#447)', async ({ page }) => {
+    // Dado
+    const cartao = await contratoComParcelas(page);
+    // Quando
+    await cartao.getByRole('button', { name: 'Editar' }).click();
+    await cartao.getByLabel('Valor do contrato').fill('3400');
+    await cartao.getByRole('button', { name: 'Salvar', exact: true }).click();
+    await perguntaDoRefazer(page).getByRole('button', { name: 'Cancelar' }).click();
+    // Então: as parcelas são as mesmas, e a soma avisa que não bate com o valor novo
+    const linhas = cartao.getByRole('table', { name: 'Parcelas' }).getByRole('row');
+    await expect(cartao.getByText('As parcelas somam', { exact: false })).toBeVisible();
+    await expect(linhas.nth(2)).toContainText(dinheiro('600,00'));
+  });
+
   test('dado um desconto no contrato, quando gera as parcelas, então ele sai do valor antes de dividir', async ({ page }) => {
     // Dado: R$ 3.000,00, entrada de R$ 600,00, 5 parcelas e R$ 400,00 de desconto
     const cartao = await abrirContrato(page, 'JOSÉ DA SILVA TESTE');
@@ -139,6 +179,8 @@ test.describe('Parcelas do contrato', () => {
     await cartao.getByLabel('Descontos').fill('400,00');
     await cartao.getByText('100% do que o cliente pagar').click();
     await cartao.getByRole('button', { name: 'Salvar', exact: true }).click();
+    // O contrato já foi assinado e o desconto muda a conta: a pergunta de refazer aparece (#447), e aqui a resposta é não
+    await perguntaDoRefazer(page).getByRole('button', { name: 'Cancelar' }).click();
     // Quando
     await abrirSecao(cartao, 'Honorários'); // as parcelas ficam dentro de Honorários, com a divisão
     await cartao.getByRole('button', { name: 'Gerar parcelas' }).click();

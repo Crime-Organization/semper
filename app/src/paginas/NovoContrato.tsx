@@ -37,6 +37,7 @@ import {
 } from '../regras/nascerLigado';
 import { cartaoDeOrigem, depoisDeCriar } from '../regras/origemDoCadastro';
 import { gravarProcessos } from './ProcessosDoCartao';
+import { oferecerRefazerParcelas } from './financeiro/refazerParcelas';
 import { ligarNoItem } from './ligarNoCartao';
 import { anotacaoNoEndereco, AvisoDaAnotacaoDeOrigem, depoisDeCriarNaAnotacao, useAnotacaoDeOrigem } from './nascerNaAnotacao';
 import { ParticipantesDoContrato } from './ParticipantesDoContrato';
@@ -348,6 +349,8 @@ export default function NovoContrato({ edicao }: { edicao?: EdicaoNoCartao } = {
           await gravarProcessosDoContrato(alvo.id, true);
           return { tipo: 'contratoAtualizado', id: alvo.id };
         });
+        // Mudou a conta das parcelas de um contrato assinado: quem cuida dele responde se refaz as em aberto (#447).
+        await oferecerRefazerParcelas(alvo.id, alvo, { financeiro: comFinanceiro, admin: ctx.ehAdmin, id: ctx.perfil.id });
         saidaLiberada.current = true;
         if (edicao) edicao.aoTerminar(true); else navegar('/contratos/?id=' + alvo.id);
       } else {

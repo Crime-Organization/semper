@@ -29,7 +29,7 @@ import type { AgendasGoogle, ProblemaDasAgendas } from './tipos';
 import { CATEGORIAS_DE_ANDAMENTO, categoriaCombina, comCategoriaAcertada, linhaDoAndamento, linhaDoPrazo, porDataDoAndamento } from '../regras/andamentos';
 import { dasDoMes, dividirRecebimento, erroDoDas, PARTE_INTEGRAL } from '../regras/financeiro';
 import { resumoDaConferencia } from '../regras/conferencia';
-import { chegouAoAssinado, cruzaOutroPeriodo, numerarParcelas, parcelaAntiga, parcelasDoContrato, partesDoRecebimento, periodoDoSocio } from '../regras/parcelas';
+import { chegouAoAssinado, cruzaOutroPeriodo, GERA_PARCELAS, numerarParcelas, parcelaAntiga, parcelasDoContrato, parcelasRefeitas, partesDoRecebimento, periodoDoSocio } from '../regras/parcelas';
 import { datasDoPainel, ITENS_POR_LISTA, SEM_FASE, ULTIMOS_ANDAMENTOS } from '../regras/painelProcessos';
 import { periodoDosGraficos } from '../regras/graficosDeProcessos';
 import { daPessoa } from '../regras/filtroDoPainel';
@@ -287,6 +287,9 @@ interface Banco {
   retiradas?: RetiradaGuardada[];
   /** Os contratos que já geraram as parcelas (uma vez só, como privado.contratos_com_parcelas). */
   contratosComParcelas?: string[];
+  /** Os marcados ao chegar à coluna de assinado com o financeiro ligado (os outros foram marcados ao ligar o módulo): é o que
+   *  public.contrato_parcelas_motivo_do_vazio olha no histórico do contrato. */
+  contratosMarcadosNaAssinatura?: string[];
   historicoParcelas?: (Historico & { contrato_id: string })[];
   /** As demandas ligadas aos processos (processo_demandas no banco). */
   processoDemandas?: { processo_id: string; demanda_id: string; papel?: PapelDaDemandaNoProcesso }[];
@@ -671,6 +674,7 @@ bd.socios ??= [];
 bd.retiradas ??= [];
 // Como ao ligar o módulo no banco: o que já foi assinado não gera sozinho, nem se sair e voltar para a coluna.
 bd.contratosComParcelas ??= (bd.contratos ?? []).filter(k => k.assinado_em).map(k => k.id);
+bd.contratosMarcadosNaAssinatura ??= [];
 bd.historicoParcelas ??= [];
 bd.processoDemandas ??= [];
 bd.demandasRelacionadas ??= [];
@@ -1616,9 +1620,19 @@ function nomesDosGrupos(ids: unknown) {
 function parcelasDoContratoAssinado(k: ContratoGuardado) {
   if (bd.colunas.find(c => c.id === k.etapa_id)?.marco !== 'assinado' || bd.contratosComParcelas!.includes(k.id)) return;
   bd.contratosComParcelas!.push(k.id);
+  bd.contratosMarcadosNaAssinatura!.push(k.id);
   // Nunca por cima do que já foi lançado à mão.
   if (bd.parcelas!.some(p => p.contrato_id === k.id && !p.excluido_em)) return;
   gerarParcelas(k);
+}
+/** Como privado.contrato_para_refazer: quem cuida do contrato, já assinado, que gera parcelas sozinho. */
+function contratoParaRefazer(contratoId: string) {
+  if (!cuidoDoContrato(contratoId)) throw new Error('Só o responsável pelo contrato ou um administrador refaz as parcelas.');
+  const k = acharContrato(contratoId);
+  const colunas = bd.colunas.filter(c => c.modulo === 'contratos').map(c => ({ ...c, modulo: undefined }));
+  if (!chegouAoAssinado(colunas, k.etapa_id, k.assinado_em) && !bd.contratosComDemandas!.includes(contratoId)) throw new Error('Este contrato ainda não foi assinado. As parcelas nascem na coluna de assinado.');
+  if (!GERA_PARCELAS[k.categoria]) throw new Error('Este contrato não gera parcelas sozinho: lance cada uma à mão.');
+  return k;
 }
 function gerarParcelas(k: ContratoGuardado) {
   const novas = parcelasDoContrato(k, hojeNoFalso());
@@ -5452,6 +5466,36 @@ export const SD: Dados = {
     const quantas = gerarParcelas(k); gravar();
     return espera(quantas ?? 0);
   },
+  async parcelasRefazer(contratoId) {
+    const k = contratoParaRefazer(contratoId);
+    const valem = bd.parcelas!.filter(p => p.contrato_id === contratoId && !p.excluido_em);
+    const novas = parcelasRefeitas(k, valem, hojeNoFalso());
+    const abertas = valem.filter(p => !p.recebimento_id && !p.recebida_em).toSorted((a, b) => a.vencimento.localeCompare(b.vencimento) || a.numero - b.numero);
+    abertas.forEach(p => { historicoDaParcela(contratoId, { ['Parcela ' + p.numero]: { de: null, para: 'Excluída' } }); p.excluido_em = agora(); });
+    renumerarParcelas(contratoId);
+    const criadas = novas.map(p => novaParcela(contratoId, p));
+    if (!bd.contratosComParcelas!.includes(contratoId)) bd.contratosComParcelas!.push(contratoId);
+    historicoDaParcela(contratoId, { Parcelas: { de: `${abertas.length} em aberto`, para: `refeitas: ${criadas.length} somando ${fmtCentavos(novas.reduce((s, p) => s + p.valor, 0))}` } });
+    gravar();
+    return espera({ excluidas: abertas.map(p => p.id), novas: criadas.map(p => p.id) });
+  },
+  async parcelasDesfazerRefazer(contratoId, r) {
+    contratoParaRefazer(contratoId);
+    const daqui = (ids: string[]) => bd.parcelas!.filter(p => ids.includes(p.id));
+    if ([...daqui(r.excluidas), ...daqui(r.novas)].some(p => p.contrato_id !== contratoId)) return erro('Estas parcelas não são deste contrato.');
+    if (daqui(r.novas).some(p => !p.excluido_em && (p.recebimento_id || p.recebida_em))) return erro('Uma das parcelas novas já foi recebida. Estorne o recebimento antes de desfazer.');
+    daqui(r.novas).filter(p => !p.excluido_em).forEach(p => { historicoDaParcela(contratoId, { ['Parcela ' + p.numero]: { de: null, para: 'Excluída' } }); p.excluido_em = agora(); });
+    const voltam = daqui(r.excluidas).filter(p => p.excluido_em);
+    voltam.forEach(p => { p.excluido_em = null; });
+    renumerarParcelas(contratoId);
+    voltam.forEach(p => historicoDaParcela(contratoId, { ['Parcela ' + p.numero]: { de: null, para: 'Devolvida' } }));
+    historicoDaParcela(contratoId, { Parcelas: { de: null, para: 'refazer desfeito: voltaram as de antes' } });
+    gravar();
+    return espera(undefined);
+  },
+  parcelasMotivoDoVazio: contratoId => espera(!cuidoDoContrato(contratoId) ? null
+    : bd.parcelas!.some(p => p.contrato_id === contratoId) ? 'excluidas'
+    : bd.contratosMarcadosNaAssinatura!.includes(contratoId) ? 'sem_valor' : 'antes_do_financeiro'),
   async financeiroParaReceber(parcelaId, data) {
     const k = acharContrato(acharParcela(parcelaId).contrato_id);
     if (k.percentual_escritorio === null) return erro(SEM_PARTE_NA_CONTA);

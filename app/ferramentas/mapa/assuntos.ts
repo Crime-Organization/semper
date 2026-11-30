@@ -368,7 +368,7 @@ export const ASSUNTOS: Assunto[] = [
     resumo: 'As parcelas dos contratos (Direitos e Obrigações do Financeiro), o recebimento completo, a divisão entre escritório, responsável e indicação, e os repasses.',
     arquivos: [arquivo('app/src/paginas/financeiro/Parcelas'), arquivo('app/src/paginas/financeiro/Hub'), 'AbasDoFinanceiro', 'APassar', 'Repasses', 'CorrigirRecebimento', 'parcelas', 'recebimento', arquivo('app/src/regras/financeiro'),
       'financeiro_parcelas', 'financeiro_descontos', 'a_passar_quem_paga', 'quem_recebeu_marca_o_pagamento', 'quem_recebeu_marca', 'parcela_antiga_recebida',
-      'corrigir_parcela_importada', 'rapidez_das_parcelas', 'recebimento_completo', 'correcao_de_recebimento', 'numeracao_das_parcelas'],
+      'corrigir_parcela_importada', 'rapidez_das_parcelas', 'recebimento_completo', 'correcao_de_recebimento', 'numeracao_das_parcelas', 'refazer_parcelas_em_aberto', 'refazerParcelas'],
     tabelas: ['contrato_parcelas', 'contrato_parcelas_historico', 'financeiro_recebimentos', 'financeiro_repasses', 'financeiro_terceiros_pagos',
       'privado.contratos_com_parcelas', 'privado.socio_do_recebimento'],
     dados: ['DadosParcelas'],

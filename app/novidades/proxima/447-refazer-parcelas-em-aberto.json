@@ -1,0 +1,5 @@
+{
+  "titulo": "Refazer as parcelas quando o valor do contrato muda",
+  "texto": "Ao salvar outro valor, entrada, quantidade de parcelas, descontos ou primeiro pagamento num contrato já assinado, o SEMPER pergunta se refaz as parcelas em aberto. As recebidas e as importadas não mudam, e o aviso traz o Desfazer. O aviso de um contrato sem parcelas agora diz o motivo certo.",
+  "ondeAchar": "Cartão do contrato, botão Editar, Salvar; as parcelas ficam na seção Honorários."
+}

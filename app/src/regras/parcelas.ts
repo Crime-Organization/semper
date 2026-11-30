@@ -5,7 +5,7 @@
 // - os descontos saem do valor do contrato antes de dividir (como em valorParcela);
 // - ao receber, o valor pode ser ajustado, e a parcela conta como recebida, sem sobra automática;
 // - quem é sócio sai de uma lista com datas, e vale quem era sócio na data do recebimento.
-import type { CategoriaHonorario, Coluna, Contrato, Parcela, ParaReceber, ParticipanteGravado, RecebimentoGravado, Socio, TerceiroDoRecebimento } from '../dados/tipos';
+import type { CategoriaHonorario, Coluna, Contrato, MotivoSemParcelas, Parcela, ParaReceber, ParticipanteGravado, RecebimentoGravado, Socio, TerceiroDoRecebimento } from '../dados/tipos';
 import { VALOR_MAXIMO_DO_LANCAMENTO } from '../dados/limites';
 import { anoAceito, dataExiste } from './calendario';
 import { centavosNoCampo, fmtCentavos, paraCentavos } from './caixa';
@@ -39,13 +39,51 @@ export function parcelasDoContrato(k: CamposDasParcelas, hoje: string): ParcelaN
   if (!GERA_PARCELAS[k.categoria] || total <= 0) return [];
   const primeiro = k.primeiro_pagamento ?? k.assinado_em ?? hoje;
   if (primeiro < PRIMEIRA_DATA.de || primeiro > PRIMEIRA_DATA.ate) return [];
-  const entrada = Math.min(paraCentavos(k.entrada ?? 0), total), resto = total - entrada, n = Math.max(k.parcelas ?? 1, 1);
+  return dividirEmParcelas(total, paraCentavos(k.entrada ?? 0), Math.max(k.parcelas ?? 1, 1), primeiro);
+}
+
+/** Um total em n parcelas mensais (como privado.lancar_parcelas): a entrada é a primeira, o resto se divide nas seguintes, e o que sobra
+ *  da divisão vai na última. */
+function dividirEmParcelas(total: number, entradaPedida: number, n: number, primeiro: string): ParcelaNova[] {
+  const entrada = Math.min(entradaPedida, total), resto = total - entrada;
   // Com entrada e uma parcela só, o resto ainda precisa de uma parcela para somar o valor do contrato.
   const partes = Math.min(entrada > 0 ? (resto > 0 ? Math.max(n - 1, 1) : 0) : n, resto);
   const base = partes > 0 ? Math.floor(resto / partes) : 0;
   const valores = [...(entrada > 0 ? [entrada] : []), ...Array.from({ length: partes }, (_, i) => i === partes - 1 ? resto - base * (partes - 1) : base)];
   return valores.map((valor, i) => ({ vencimento: somarMeses(primeiro, i), valor }));
 }
+
+/** Os campos do contrato que mudam a conta das parcelas (#447): mudou algum num contrato assinado, a tela pergunta se refaz. */
+const CAMPOS_DA_CONTA = ['valor', 'entrada', 'parcelas', 'descontos', 'primeiro_pagamento'] as const;
+export type CamposDaConta = Partial<Pick<Contrato, (typeof CAMPOS_DA_CONTA)[number]>>;
+export const mudouAContaDasParcelas = (antes: CamposDaConta, depois: CamposDaConta) => CAMPOS_DA_CONTA.some(c => (antes[c] ?? null) !== (depois[c] ?? null));
+
+type ParcelaParaRefazer = Pick<Parcela, 'vencimento' | 'valor' | 'recebimento_id' | 'recebida_em' | 'recebido'>;
+/**
+ * As parcelas novas ao refazer as em aberto (#447), como public.contrato_refazer_parcelas. As recebidas e as importadas como pagas ficam;
+ * o que falta (valor menos descontos menos o já recebido) se divide pelas que faltam (as do contrato menos as recebidas). Sem nada
+ * recebido, é como na assinatura: a entrada vale e começa no primeiro pagamento. Com algo recebido, sem entrada, a partir do vencimento
+ * da primeira em aberto; sem nenhuma em aberto, do primeiro pagamento, um mês adiante por parcela recebida. Nada falta: nenhuma nova.
+ * Quem chama confere antes a categoria (o banco recusa a que não gera sozinha). Com a primeira data fora da faixa, o erro já vem pronto.
+ */
+export function parcelasRefeitas(k: CamposDasParcelas, lista: ParcelaParaRefazer[], hoje: string): ParcelaNova[] {
+  if (!GERA_PARCELAS[k.categoria]) return [];
+  const recebidas = lista.filter(p => p.recebimento_id || p.recebida_em), abertas = lista.filter(p => !p.recebimento_id && !p.recebida_em);
+  const falta = paraCentavos(k.valor ?? 0) - paraCentavos(k.descontos ?? 0) - recebidas.reduce((s, p) => s + (p.recebido ?? p.valor), 0);
+  const primeiraAberta = abertas.map(p => p.vencimento).toSorted()[0];
+  const primeiro = recebidas.length && primeiraAberta ? primeiraAberta : somarMeses(k.primeiro_pagamento ?? k.assinado_em ?? hoje, recebidas.length);
+  if (primeiro < PRIMEIRA_DATA.de || primeiro > PRIMEIRA_DATA.ate) throw new Error('Confira a data do primeiro pagamento.');
+  if (falta <= 0) return [];
+  const faltam = Math.max(Math.max(k.parcelas ?? 1, 1) - recebidas.length, 1);
+  return dividirEmParcelas(falta, recebidas.length ? 0 : paraCentavos(k.entrada ?? 0), faltam, primeiro);
+}
+
+/** Por que o contrato assinado está sem parcelas (public.contrato_parcelas_motivo_do_vazio), e o que a seção diz. */
+export const TEXTO_SEM_PARCELAS: Record<MotivoSemParcelas, string> = {
+  antes_do_financeiro: 'Nenhuma parcela. Este contrato foi assinado antes de o financeiro existir: gere as parcelas ou lance à mão.',
+  sem_valor: 'Nenhuma parcela: o contrato não tinha valor quando foi assinado. Gere as parcelas ou lance à mão.',
+  excluidas: 'Nenhuma parcela: as que havia foram excluídas. Gere as parcelas de novo ou lance à mão.'
+};
 
 /** O contrato já foi assinado: tem a data da assinatura ou está na coluna de assinado. Não dá para olhar a ordem das colunas: com grupos
  *  no quadro, ela não segue a ordem da tela. O banco também aceita o que já esteve na coluna (privado.contrato_ja_assinado). */

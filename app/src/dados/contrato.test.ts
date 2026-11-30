@@ -4545,6 +4545,38 @@ function contrato(nome: string, abrir: () => Promise<Dados>) {
         expect((await SD.parcelaCriar(k.id, { vencimento: '2026-05-01', valor: 100 })).numero).toBe(2);
       });
 
+      it('quando o valor muda e refaz (#447), então as em aberto saem, nascem as novas, e o Desfazer volta as antigas', async () => {
+        // Dado
+        const k = await assinado();
+        await SD.contratoAtualizar(k.id, { valor: 1200 });
+        // Quando
+        const r = await SD.parcelasRefazer(k.id);
+        // Então
+        expect((await SD.parcelasDoContrato(k.id)).map(p => [p.numero, p.vencimento, p.valor])).toEqual([[1, '2026-03-05', 60000], [2, '2026-04-05', 60000]]);
+        expect(r.excluidas).toEqual(k.parcelas.map(p => p.id));
+        expect(JSON.stringify(await SD.parcelasHistorico(k.id))).toContain('refeitas: 2');
+        await SD.parcelasDesfazerRefazer(k.id, r);
+        expect((await SD.parcelasDoContrato(k.id)).map(p => [p.id, p.numero])).toEqual(k.parcelas.map(p => [p.id, p.numero]));
+      });
+
+      it('quando o contrato ainda não foi assinado, então não refaz', async () => {
+        // Dado
+        const k = await novoContrato();
+        // Então
+        await expect(SD.parcelasRefazer(k.id)).rejects.toThrow('ainda não foi assinado');
+      });
+
+      it('quando o contrato assinado está sem parcelas, então o motivo diz se faltou o valor ou se foram excluídas', async () => {
+        // Dado
+        const semValor = await assinado({ valor: null });
+        const comParcelas = await assinado();
+        // Quando
+        for (const p of comParcelas.parcelas) await SD.parcelaExcluir(p.id);
+        // Então
+        expect(await SD.parcelasMotivoDoVazio(semValor.id)).toBe('sem_valor');
+        expect(await SD.parcelasMotivoDoVazio(comParcelas.id)).toBe('excluidas');
+      });
+
       it('quando recebe, então divide, cria a entrada e a taxa no caixa e o repasse ao responsável', async () => {
         // Dado
         const k = await assinado(), conta = await contaPJ();

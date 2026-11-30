@@ -2,12 +2,12 @@
 // no cartão do contrato, no da pessoa e na página de Parcelas. Quem vê é quem pode: um administrador ou o responsável pelo contrato.
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { SD, type Coluna, type Contrato, type Parcela, type ParaReceber, type ParcelaDoEscritorio, type RecebimentoGravado } from '../../dados';
+import { SD, type Coluna, type Contrato, type MotivoSemParcelas, type Parcela, type ParaReceber, type ParcelaDoEscritorio, type RecebimentoGravado } from '../../dados';
 import { PARCELAS_DA_PESSOA } from '../../dados/limites';
 import { fmtCentavos } from '../../regras/caixa';
 import {
   avisoDaSoma, chegouAoAssinado, dadosDaParcela, dadosDaParcelaImportada, errosDaParcelaImportada, formDaParcelaImportada, type FormDaParcelaImportada, dadosDoRecebimento, divisaoGravada, errosDaParcela, errosDoFormDeRecebimento, formDaParcela, linhasDaDivisao, nomesDoRecebimento, parcelaNova, parcelasDoContrato,
-  previaDoRecebimento, recebimentoNovo, SITUACOES_DA_PARCELA, parcelaAntiga, situacaoDaParcela, type FormDaParcela, type FormDoRecebimento, type LinhaDaDivisao, maiorParcelaPorContrato, numeroDaParcela } from '../../regras/parcelas';
+  previaDoRecebimento, recebimentoNovo, SITUACOES_DA_PARCELA, parcelaAntiga, situacaoDaParcela, type FormDaParcela, type FormDoRecebimento, type LinhaDaDivisao, maiorParcelaPorContrato, numeroDaParcela, TEXTO_SEM_PARCELAS } from '../../regras/parcelas';
 import { fmtData } from '../../regras/pessoa';
 import { falha, feito, useMudancas } from '../../ui/avisos';
 import { Aviso, Campo, CampoData, Carregando, estiloBotao, Nota, propsDoCampo, Selo, Vazio } from '../../ui/base';
@@ -307,6 +307,8 @@ export const ROTULO_DA_NOVA_PARCELA = 'Nova parcela';
 export function ParcelasDoContrato({ k, versao, aoMudar }: { k: Contrato; versao: number; aoMudar: () => void }) {
   const [lista, setLista] = useState<Parcela[] | string | null>(null);
   const [colunas, setColunas] = useState<Coluna[]>([]);
+  // Por que o contrato assinado está sem parcelas (#447): só se lê quando a lista vem vazia.
+  const [motivo, setMotivo] = useState<MotivoSemParcelas | null>(null);
   const [nova, setNova] = useState(false);
   // Com o "+" no título de Honorários (#427), o botão de baixo não aparece.
   const peloTitulo = useNovoPeloTitulo();
@@ -314,7 +316,10 @@ export function ParcelasDoContrato({ k, versao, aoMudar }: { k: Contrato; versao
   useEffect(() => {
     let vivo = true;
     Promise.all([SD.parcelasDoContrato(k.id), SD.colunasListar('contratos')])
-      .then(([x, c]) => { if (vivo) { setLista(x); setColunas(c); } })
+      .then(async ([x, c]) => {
+        const porque = x.length ? null : await SD.parcelasMotivoDoVazio(k.id).catch(() => null);
+        if (vivo) { setLista(x); setColunas(c); setMotivo(porque); }
+      })
       .catch(e => { if (vivo) setLista((e as Error).message); });
     return () => { vivo = false; };
   }, [k.id, versao]);
@@ -336,7 +341,7 @@ export function ParcelasDoContrato({ k, versao, aoMudar }: { k: Contrato; versao
   const geraSozinho = parcelasDoContrato(k, hoje).length > 0;
   const podeGerar = !lista.length && geraSozinho && chegouAoAssinado(colunas, k.etapa_id, k.assinado_em);
   const vazio = !geraSozinho ? 'Nenhuma parcela. Este contrato não gera parcelas sozinho: lance cada uma quando souber o valor.'
-    : podeGerar ? 'Nenhuma parcela. Este contrato foi assinado antes de o financeiro existir: gere as parcelas ou lance à mão.'
+    : podeGerar ? TEXTO_SEM_PARCELAS[motivo ?? 'antes_do_financeiro']
     : 'Nenhuma parcela ainda. Elas nascem quando o contrato chega à coluna de assinado.';
   const soma = avisoDaSoma(lista, k.valor, k.descontos);
   return <div className="financeiro-form">

@@ -1873,6 +1873,9 @@ export const SD: Dados = {
     if (!data) throw new Error('Não foi possível: atualize a página e confira.');
   },
   parcelasGerar: contratoId => rpc('contrato_gerar_parcelas', { p_contrato: contratoId }),
+  parcelasRefazer: contratoId => rpc('contrato_refazer_parcelas', { p_contrato: contratoId }),
+  parcelasDesfazerRefazer: async (contratoId, r) => { await rpc('contrato_desfazer_refazer', { p_contrato: contratoId, p_excluidas: r.excluidas, p_novas: r.novas }); },
+  parcelasMotivoDoVazio: contratoId => rpc('contrato_parcelas_motivo_do_vazio', { p_contrato: contratoId }),
   financeiroParaReceber: (parcelaId, data) => rpc('financeiro_para_receber', { p_parcela: parcelaId, p_data: data }),
   financeiroReceber: ({ parcela, data, valor, conta, taxa, categoria, forma, bancoRecebido, bancoEnvio, parte, percentuais }) => rpc('financeiro_receber_completo', {
     p_parcela: parcela, p_data: data, p_valor: valor, p_conta: conta, p_taxa: taxa, p_categoria: categoria ?? null, p_forma: forma ?? null,

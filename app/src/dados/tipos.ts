@@ -2455,6 +2455,10 @@ export interface DadosDespesas {
 }
 
 /** As parcelas, os recebimentos e os repasses (supabase/migrations/20261102192042_financeiro_parcelas.sql). */
+/** O que o refazer das parcelas mudou (#447): os ids das que saíram e das novas. */
+export interface ParcelasRefeitas { excluidas: string[]; novas: string[] }
+/** Por que o contrato assinado está sem parcelas: assinado antes do financeiro, sem valor na assinatura, ou as que havia foram excluídas. */
+export type MotivoSemParcelas = 'antes_do_financeiro' | 'sem_valor' | 'excluidas';
 export interface DadosParcelas {
   /** Sem as excluídas, na ordem do número. */
   parcelasDoContrato(contratoId: string): Promise<Parcela[]>;
@@ -2473,6 +2477,16 @@ export interface DadosParcelas {
   parcelaRestaurar(id: string): Promise<void>;
   /** Para o contrato assinado antes de ligar o módulo, ou que ficou sem parcelas. Devolve quantas gerou. */
   parcelasGerar(contratoId: string): Promise<number>;
+  /**
+   * Refaz as parcelas em aberto com os valores de agora do contrato assinado (#447): as a receber saem (exclusão suave) e nascem as
+   * novas pela conta de parcelasRefeitas (regras/parcelas.ts). Só o responsável ou um administrador. Devolve as que saíram e as novas,
+   * para o Desfazer.
+   */
+  parcelasRefazer(contratoId: string): Promise<ParcelasRefeitas>;
+  /** O Desfazer do refazer: as novas saem e as que saíram voltam. */
+  parcelasDesfazerRefazer(contratoId: string, refeitas: ParcelasRefeitas): Promise<void>;
+  /** Por que o contrato assinado está sem parcelas, para o aviso da seção. null para quem não cuida do contrato. */
+  parcelasMotivoDoVazio(contratoId: string): Promise<MotivoSemParcelas | null>;
   financeiroParaReceber(parcelaId: string, data: string): Promise<ParaReceber>;
   /** O banco refaz a divisão, cria a entrada no caixa e os repasses. Devolve o id do recebimento. */
   /**

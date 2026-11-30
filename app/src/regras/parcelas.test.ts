@@ -4,7 +4,7 @@ import type { ParaReceber, RecebimentoGravado } from '../dados/tipos';
 import { dividirRecebimento } from './financeiro';
 import {
   avisoDaSoma, chegouAoAssinado, desmarcarSocio, periodoAtualDoSocio, cruzaOutroPeriodo, dadosDaParcela, dadosDaParcelaImportada, errosDaParcelaImportada, formDaParcelaImportada, dadosDoRecebimento, dadosDoSocio, divisaoGravada, eraSocio, errosDaParcela, errosDoFormDeRecebimento, errosDoSocio, formDaParcela, linhasDaDivisao, nomesDoRecebimento,
-  numerarParcelas, numeroDaParcela, parcelasDoContrato, partesDoRecebimento, periodoDoSocio, previaDoRecebimento, recebimentoNovo, parcelaAntiga, resumoDasParcelas, situacaoDaParcela, somarMeses
+  mudouAContaDasParcelas, numerarParcelas, numeroDaParcela, parcelasDoContrato, parcelasRefeitas, partesDoRecebimento, periodoDoSocio, previaDoRecebimento, recebimentoNovo, parcelaAntiga, resumoDasParcelas, situacaoDaParcela, somarMeses
 } from './parcelas';
 
 const HOJE = '2026-11-10';
@@ -442,5 +442,59 @@ describe('A numeração das parcelas (#446)', () => {
     const n = numerarParcelas([parcela('x', 1, '2026-01-10', true), parcela('a', 2, '2026-02-10'), parcela('d', 5, '2026-05-10'), parcela('b', 3, '2026-03-10'), parcela('c', 4, '2026-04-10')]);
     // Então
     expect(numeroDaParcela(n.get('d')!, 4, Math.max(n.get('a')!, n.get('b')!, n.get('c')!, n.get('d')!))).toBe('4/4');
+  });
+});
+
+describe('Refazer as parcelas em aberto (#447)', () => {
+  const aberta = (vencimento: string, valor: number) => ({ vencimento, valor, recebimento_id: null, recebida_em: null, recebido: null });
+  const recebida = (vencimento: string, valor: number, recebido = valor) => ({ vencimento, valor, recebimento_id: 'r', recebida_em: vencimento, recebido });
+  const importada = (vencimento: string, valor: number) => ({ ...recebida(vencimento, valor), recebimento_id: null });
+
+  it('dado um contrato assinado sem parcelas porque o valor estava em branco, quando refaz com o valor, então nascem como na assinatura', () => {
+    // Quando
+    const novas = parcelasRefeitas({ ...CONTRATO, entrada: 400 }, [], HOJE);
+    // Então
+    expect(novas).toEqual(parcelasDoContrato({ ...CONTRATO, entrada: 400 }, HOJE));
+  });
+
+  it('dado a parcela 1 recebida e as outras em aberto, quando o valor sobe, então as que faltam dividem o que falta, a partir da primeira em aberto', () => {
+    // Dado: 3 parcelas de 1.000,00; a 1 recebida com 333,33; as outras venciam em 15/02 e 15/03
+    const lista = [recebida('2027-01-31', 33333), aberta('2027-02-15', 33333), aberta('2027-03-15', 33334)];
+    // Quando o contrato passa a 1.300,00
+    const novas = parcelasRefeitas({ ...CONTRATO, valor: 1300 }, lista, HOJE);
+    // Então
+    expect(novas).toEqual([{ vencimento: '2027-02-15', valor: 48333 }, { vencimento: '2027-03-15', valor: 48334 }]);
+  });
+
+  it('dado algo recebido, quando há entrada no contrato, então ela não volta, e o que foi recebido de fato é que conta', () => {
+    // Dado: a 1 era de 400,00 e foi recebida com 350,00 (importada como paga)
+    const novas = parcelasRefeitas({ ...CONTRATO, entrada: 400 }, [importada('2027-01-31', 40000), aberta('2027-02-28', 30000), aberta('2027-03-31', 30000)].map(p => ({ ...p, recebido: p.recebido === null ? null : 35000 })), HOJE);
+    // Então
+    expect(novas.map(p => p.valor)).toEqual([32500, 32500]);
+  });
+
+  it('dado tudo recebido e o valor aumentado, quando refaz, então a que falta começa no primeiro pagamento, um mês por parcela recebida', () => {
+    // Dado
+    const lista = [recebida('2027-01-31', 33333), recebida('2027-02-28', 33333), recebida('2027-03-31', 33334)];
+    // Então
+    expect(parcelasRefeitas({ ...CONTRATO, valor: 1100 }, lista, HOJE)).toEqual([{ vencimento: '2027-04-30', valor: 10000 }]);
+  });
+
+  it('dado o valor baixado abaixo do já recebido, quando refaz, então nenhuma nova nasce', () => {
+    // Então
+    expect(parcelasRefeitas({ ...CONTRATO, valor: 300 }, [recebida('2027-01-31', 33333), aberta('2027-02-28', 33333)], HOJE)).toEqual([]);
+  });
+
+  it('dado a primeira data fora da faixa, quando refaz, então o erro diz o que conferir', () => {
+    // Então
+    expect(() => parcelasRefeitas({ ...CONTRATO, primeiro_pagamento: '1990-01-01' }, [], HOJE)).toThrow('Confira a data do primeiro pagamento.');
+  });
+
+  it.each([
+    ['o valor', { valor: 2000 }, true], ['a entrada', { entrada: 100 }, true], ['as parcelas', { parcelas: 5 }, true], ['os descontos', { descontos: 50 }, true],
+    ['o primeiro pagamento', { primeiro_pagamento: '2027-02-01' }, true], ['nada da conta', {}, false]
+  ] as const)('dado o contrato salvo, quando muda %s, então pergunta se refaz: %s', (_campo, mudanca, pergunta) => {
+    // Então
+    expect(mudouAContaDasParcelas(CONTRATO, { ...CONTRATO, ...mudanca })).toBe(pergunta);
   });
 });
