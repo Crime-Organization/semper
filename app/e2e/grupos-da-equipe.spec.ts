@@ -194,11 +194,15 @@ test.describe('Grupos da equipe', () => {
     // Então
     await expect(linha('Tarefa avulsa da Geral')).toHaveCount(1);
     await expect(linha('Tarefa avulsa do núcleo')).toHaveCount(0);
+    // E a avulsa antiga da semente, sem demanda nenhuma, entra na Geral (#448); a da demanda "Registro de marca", não
+    await expect(linha('Renovar a procuração')).toHaveCount(1);
+    await expect(linha('Pedir documentos ao cliente')).toHaveCount(0);
     // Quando
     await filtrarPorGrupo(page, 'Dos meus grupos');
     // Então
     await expect(linha('Tarefa avulsa do núcleo')).toHaveCount(1);
     await expect(linha('Tarefa avulsa da Geral')).toHaveCount(0);
+    await expect(linha('Renovar a procuração')).toHaveCount(0);
     // Quando: em Demandas
     await page.goto('/demandas/');
     await page.getByRole('button', { name: 'Tabela', exact: true }).click();

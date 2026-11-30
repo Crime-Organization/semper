@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { GRUPOS_POR_ITEM } from '../dados/limites';
 import type { GrupoDaEquipe, Membro } from '../dados/tipos';
 import {
-  avisoDaExclusao, candidatosDeGrupo, dicaDosIntegrantes, entraNoPedido, estaPeloGrupo, filtroQueVale, FILTRO_DA_GERAL, FILTRO_DOS_MEUS_GRUPOS,
+  avulsaAntigaEntraNoPedido, avisoDaExclusao, candidatosDeGrupo, dicaDosIntegrantes, entraNoPedido, estaPeloGrupo, filtroQueVale, FILTRO_DA_GERAL, FILTRO_DOS_MEUS_GRUPOS,
   INTEGRANTES_NA_DICA, pedidoDoFiltroDeGrupo,
   integrantesAtivos, itensPorModulo, meusGrupos, textoDoGrupo, AVISO_DOS_GRUPOS, desfazerNosGrupos, dicaDaPilula, gruposDoItem, GRUPOS_DEMAIS, linhaDosGruposNoLapis,
   maisGrupos, MUDANCAS_NOS_GRUPOS, corpoDaExclusao, linksDoGrupo, ondeOGrupoEsta, quantasPessoas, rotuloDoGrupoNoQuadro, textoDaMensagemDeGrupo, tituloDaExclusao, nomeDoGrupo, notaDaContagem, notaDeQuemEstaPeloGrupo, notaDoGrupoNoTopo, saiComOGrupo, soPeloGrupo, type QuemEstaNoCartao
@@ -114,6 +114,15 @@ describe('Grupos da equipe (#378)', () => {
   ])('dada %s, quando se pergunta se entra no filtro, então a resposta é %s', (_, demanda, pedido, entra) => {
     // Então
     expect(entraNoPedido(pedido, demanda)).toBe(entra);
+  });
+
+  it.each([
+    ['a tarefa avulsa antiga, sem demanda, com a Geral pedida', [], { grupos: [], geral: true }, true],
+    ['a tarefa avulsa antiga, sem demanda, com um grupo pedido', [], { grupos: ['ga'], geral: false }, false],
+    ['a tarefa de uma demanda, com a Geral pedida', ['d1'], { grupos: [], geral: true }, false]
+  ])('dada %s, quando se pergunta se entra no filtro (#448), então a resposta é %s', (_, demandas, pedido, entra) => {
+    // Então
+    expect(avulsaAntigaEntraNoPedido(pedido, demandas)).toBe(entra);
   });
 
   it('dada a contagem dos itens do grupo, então ela é dita em português, no singular e no plural', () => {

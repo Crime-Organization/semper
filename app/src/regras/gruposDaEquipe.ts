@@ -61,7 +61,8 @@ export const FILTRO_DA_GERAL = CONTINUA_GERAL;
 
 /**
  * O filtro "Grupo da equipe" como o banco o pede (#416): os grupos e se entra a contínua Geral. Um grupo traz os itens dele e a
- * contínua dele (e as tarefas dela); "Dos meus grupos", os de todos os meus grupos; a Geral, só a contínua Geral.
+ * contínua dele (e as tarefas dela); "Dos meus grupos", os de todos os meus grupos; a Geral, a contínua Geral (e, nas
+ * tarefas, também as avulsas antigas, sem demanda: #448).
  */
 export interface PedidoDoFiltroDeGrupo { grupos: string[]; geral: boolean }
 /** As opções do filtro que não são um grupo, e o que cada uma pede. */
@@ -79,6 +80,12 @@ export const pedidoDoFiltroDeGrupo = (filtro: string | undefined, meus: readonly
  */
 export const entraNoPedido = (p: PedidoDoFiltroDeGrupo, d: Partial<Pick<Demanda, 'grupos' | 'continua' | 'continua_grupo_id'>>) =>
   (d.grupos ?? []).some(g => p.grupos.includes(g)) || (!!d.continua && (d.continua_grupo_id ? p.grupos.includes(d.continua_grupo_id) : p.geral));
+
+/**
+ * A tarefa avulsa antiga, sem demanda nenhuma (de antes da demanda contínua, #313), entra no pedido da Geral (#448, como
+ * public.tarefas_do_filtro_de_grupo, em supabase/migrations/20261130232133_geral_com_tarefas_avulsas_antigas.sql).
+ */
+export const avulsaAntigaEntraNoPedido = (p: PedidoDoFiltroDeGrupo, demandasDaTarefa: readonly string[]) => p.geral && demandasDaTarefa.length === 0;
 
 /** O filtro guardado só vale se o grupo ainda existe (ou é "Dos meus grupos" ou a Geral); senão volta a "Todos os grupos" (undefined). */
 export const filtroQueVale = (filtro: string | undefined, grupos: readonly GrupoDaEquipe[] | undefined) =>

@@ -78,7 +78,7 @@ import type { DadosFuncaoNaTarefa, FuncaoNaTarefa } from './tipos';
 import { colunaEquivalente, colunasDaInvestigacaoNoQuadro, ehTipoQueSaiu, numeroQueNaoRepete, QUADRO_ADMINISTRATIVO, TIPO_QUE_FICA, tipoQueFica } from '../regras/investigacaoNoAdministrativo';
 import { COLUNA_DE_APROVACAO_DAS_TAREFAS, colunaDeAprovacaoNoQuadro, COLUNAS_NOVAS_DAS_TAREFAS, COLUNAS_NOVAS_POR_TAREFA, planoDasColunasNovas, type ColunasNovas } from '../regras/colunasPadrao';
 import { aprovaATarefa, colunaDaDevolucao, comentarioDaDevolucao, conferirMudancaDaAprovacao, esperaAprovacao, etapaComAprovacao, NAO_ESPERA_APROVACAO, SO_QUEM_PEDIU_APROVA } from '../regras/aprovacaoDaTarefa';
-import { entraNoPedido, estaPeloGrupo, integrantesAtivos, meusGrupos, pedidoDoFiltroDeGrupo, recusaDeSairPeloGrupo } from '../regras/gruposDaEquipe';
+import { avulsaAntigaEntraNoPedido, entraNoPedido, estaPeloGrupo, integrantesAtivos, meusGrupos, pedidoDoFiltroDeGrupo, recusaDeSairPeloGrupo } from '../regras/gruposDaEquipe';
 import { AJUSTE_MAXIMO, GRUPOS_POR_ITEM, PERIODO_MAXIMO, TAMANHO_GRUPO_DA_EQUIPE, TAMANHO_MOTIVO } from './limites';
 import { arvoreDaLista, arvoreDoModelo, comAArvoreNova, erroAoAcrescentar, erroDaArvore, itensDaArvore, limparArvore, planoDoChecklist, ARVORE_FORA_DE_ORDEM, CHECKLIST_MUDOU } from '../regras/gruposDaLista';
 import { MENSAGENS_DA_CAIXA, FOTO_MAXIMA, CLIENTES_MAXIMOS, COLABORADORES_MAXIMOS, COMENTARIOS_DO_CARTAO, DEMANDAS_LIGADAS, OBJETOS_MAXIMOS, PARTICIPANTES_MAXIMOS, POR_COLUNA, POR_PAGINA, TAMANHO_CONTRATO, TAMANHO_ITEM, TAMANHO_LISTA, TAREFAS_LIGADAS,
@@ -1750,9 +1750,15 @@ const noGrupoDoFiltro = (item: Partial<Pick<DemandaGuardada, 'grupos' | 'continu
   const pedido = pedidoDoFiltroDeGrupo(filtro, meusGruposNoFalso());
   return !pedido || entraNoPedido(pedido, item);
 };
-/** Nas tarefas, também as das demandas do grupo e as da contínua dele (como public.tarefas_do_filtro_de_grupo). */
-const daTarefaNoGrupo = (x: TarefaGuardada, f: FiltroTarefas) =>
-  noGrupoDoFiltro({ grupos: x.grupos }, f.grupo) || (!!f.grupo && demandasDaTarefaNoFalso(x).some(d => noGrupoDoFiltro(d, f.grupo)));
+/**
+ * Nas tarefas, também as das demandas do grupo e as da contínua dele; na Geral, também as avulsas antigas, sem demanda (#448)
+ * (como public.tarefas_do_filtro_de_grupo).
+ */
+const daTarefaNoGrupo = (x: TarefaGuardada, f: FiltroTarefas) => {
+  const pedido = pedidoDoFiltroDeGrupo(f.grupo, meusGruposNoFalso());
+  return !pedido || entraNoPedido(pedido, { grupos: x.grupos }) || demandasDaTarefaNoFalso(x).some(d => entraNoPedido(pedido, d))
+    || avulsaAntigaEntraNoPedido(pedido, demandasDaTarefa(x));
+};
 function filtrarTarefas(f: FiltroTarefas = {}) {
   const t = termo(f.termo);
   return bd.tarefas!.filter(x => vejoNoModulo('tarefas', x.id) && (f.situacao === 'arquivadas' ? x.arquivado_em : !x.arquivado_em)

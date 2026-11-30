@@ -1,0 +1,5 @@
+{
+  "titulo": "Tarefas antigas sem demanda no filtro \"Geral\"",
+  "texto": "Ao filtrar as Tarefas pela opção \"Geral\", aparecem também as tarefas avulsas antigas, criadas antes da demanda contínua e que ficaram sem demanda. Cada pessoa continua vendo só as tarefas que já via.",
+  "ondeAchar": "Na página Tarefas, no filtro \"Grupo da equipe\", opção \"Geral\"."
+}

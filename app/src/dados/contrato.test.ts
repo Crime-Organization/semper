@@ -11334,6 +11334,24 @@ describe('Demanda contínua por grupo da equipe (banco fictício, #313)', () => 
     expect((await SD.tarefasListar({ termo: 'Filtro da contínua', grupo: CONTINUA_GERAL })).total).toBe(0);
   });
 
+  it('dada a tarefa avulsa antiga, sem demanda, quando se filtra pela Geral, então ela aparece para quem a vê, e as das demandas de verdade não (#448)', async () => {
+    // Dado: na semente, "Renovar a procuração" é avulsa antiga da Ana (sem demanda nenhuma); "Emitir a GRU" é da demanda "Registro de marca"
+    entrarComo('u-ana');
+    // Quando
+    const geral = await SD.tarefasListar({ grupo: CONTINUA_GERAL });
+    const doGrupo = await SD.tarefasListar({ grupo: await nucleoComBruno() });
+    // Então
+    const titulos = geral.linhas.map(t => t.titulo);
+    expect(titulos).toContain('Renovar a procuração');
+    expect(titulos).not.toContain('Emitir a GRU');
+    expect((await SD.tarefasDaEtapa('t1', { termo: 'Renovar a procuração', grupo: CONTINUA_GERAL })).total).toBe(1);
+    expect(doGrupo.linhas.map(t => t.titulo)).not.toContain('Renovar a procuração');
+    // Quando o Bruno, que não está nela, filtra pela Geral com a visualização fechada, então não a vê (quem vê o quê não muda)
+    falso().fecharVisibilidade(true);
+    entrarComo('u-bruno');
+    expect((await SD.tarefasListar({ termo: 'Renovar a procuração', grupo: CONTINUA_GERAL })).total).toBe(0);
+  });
+
   it('dada a tarefa da contínua de um grupo de que o Bruno não faz parte, com ele como responsável, quando ele filtra por esse grupo, então ela aparece (#416)', async () => {
     // Dado
     entrarComo('u-ana');

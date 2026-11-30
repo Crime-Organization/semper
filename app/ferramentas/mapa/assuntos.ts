@@ -160,7 +160,7 @@ export const ASSUNTOS: Assunto[] = [
       'Demandas', 'NovaDemanda', 'NovaDemandaPelaOrigem', 'CartaoDemanda', 'DemandasRelacionadas', 'concluirDemanda', 'CartoesLigados',
       'demanda', 'demandaContinua', 'demandasRelacionadas', 'demandaDoCompromisso', 'dataDeInicio', 'ordemPorPrazo', 'filtroDoInicio',
       'demandas', 'demandas-relacionadas', 'demanda-continua',
-      'demanda_continua', 'demandas_continuas_do_escritorio', 'grupo_com_demanda_continua', 'filtro_de_grupo_pelas_demandas_do_escritorio', 'demandas_relacionadas', 'data_de_inicio'
+      'demanda_continua', 'demandas_continuas_do_escritorio', 'grupo_com_demanda_continua', 'filtro_de_grupo_pelas_demandas_do_escritorio', 'geral_com_tarefas_avulsas_antigas', 'demandas_relacionadas', 'data_de_inicio'
     ],
     tabelas: ['demandas', 'demanda_clientes', 'demanda_historico', 'demandas_relacionadas'],
     dados: ['DadosDemandas'],
@@ -171,7 +171,7 @@ export const ASSUNTOS: Assunto[] = [
       'A contínua é especial em todo lugar que lista, liga ou conclui demandas: `ehContinua` em `paginas/concluirDemanda.ts` (nunca se conclui), `regras/ligarExistente.ts` e `paginas/ligarNoCartao.ts` (desfazer a ligação devolve a tarefa a ela) e `demandasParaLigar` em `supabase.ts` (uma por grupo, todas contam). Veja [Ligações entre itens](#ligacoes).',
       'Arquivar ou excluir contrato em cascata não leva a contínua, e a tarefa avulsa ligada ao contrato volta para ela: teste do banco `contrato_cascata_com_a_continua` e `e2e/contrato-arquiva-em-cascata.spec.ts` (veja [Contratos](#contratos)).',
       'Checklists da demanda estão em [Checklists e modelos](#listas).',
-      'O filtro "Grupo da equipe" (e a opção "Geral") traz a contínua do grupo e as tarefas dela, pela contínua e não pelos grupos (ela não tem grupos): `pedidoDoFiltroDeGrupo` e `entraNoPedido` em `regras/gruposDaEquipe.ts`, `porGrupo` e `deTarefas` em `supabase.ts` e `public.tarefas_do_filtro_de_grupo` (migrações `grupo_com_demanda_continua` e `filtro_de_grupo_pelas_demandas_do_escritorio`). Os ids das demandas pedidas (as do grupo e as contínuas) vêm de `privado.demandas_do_filtro`, que não passa pelas regras de leitura das demandas: quem vê a tarefa a vê pelo filtro mesmo sem ver a demanda, como `daTarefaNoGrupo` em `falso.ts`.'
+      'O filtro "Grupo da equipe" (e a opção "Geral") traz a contínua do grupo e as tarefas dela, pela contínua e não pelos grupos (ela não tem grupos): `pedidoDoFiltroDeGrupo` e `entraNoPedido` em `regras/gruposDaEquipe.ts`, `porGrupo` e `deTarefas` em `supabase.ts` e `public.tarefas_do_filtro_de_grupo` (migrações `grupo_com_demanda_continua`, `filtro_de_grupo_pelas_demandas_do_escritorio` e `geral_com_tarefas_avulsas_antigas`). Na Geral, as tarefas também trazem as avulsas antigas, sem demanda nenhuma (#448, `avulsaAntigaEntraNoPedido`). Os ids das demandas pedidas (as do grupo e as contínuas) vêm de `privado.demandas_do_filtro`, que não passa pelas regras de leitura das demandas: quem vê a tarefa a vê pelo filtro mesmo sem ver a demanda, como `daTarefaNoGrupo` em `falso.ts`.'
     ],
     testes: ['ligar-existente', 'tarefa-em-varias-ligacoes', 'contrato-arquiva-em-cascata', 'contrato_cascata_com_a_continua', 'ligarExistente']
   },
@@ -212,7 +212,7 @@ export const ASSUNTOS: Assunto[] = [
       'A devolução grava um comentário: a seção de comentários (`ui/Comentarios.tsx`, de [Comentários e menções](#comentarios)) relê a lista pela `versao`.',
       'Os avisos ao solicitante e a quem executa (#415) são de [Mensagens e avisos](#mensagens): trocar o solicitante, a chegada à coluna de aprovação e a devolução (`public.tarefa_devolver`) avisam pelo banco (`20261124033230_avisos_da_tarefa.sql`) e por `falso.ts` (`regras/avisosDaTarefa.ts`); mude os três juntos.'
     ],
-    testes: ['equipe-no-cartao', 'aviso-ao-ser-incluido', 'avisos-da-tarefa', 'avisosDaTarefa', 'avisos_da_tarefa', 'ligar-processo', 'Inicio', 'colunas-padrao', 'colunasPadrao', arquivo('app/src/regras/quadro'), 'grupo_com_demanda_continua', 'grupos-da-equipe']
+    testes: ['equipe-no-cartao', 'aviso-ao-ser-incluido', 'avisos-da-tarefa', 'avisosDaTarefa', 'avisos_da_tarefa', 'ligar-processo', 'Inicio', 'colunas-padrao', 'colunasPadrao', arquivo('app/src/regras/quadro'), 'grupo_com_demanda_continua', 'geral_com_tarefas_avulsas_antigas', 'grupos-da-equipe']
   },
   {
     id: 'tempo',
