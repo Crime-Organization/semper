@@ -5,10 +5,12 @@
 import { useEffect, useState } from 'react';
 import { SD, type PapelEscrito } from '../dados';
 import { falha, feito, useMudancas } from '../ui/avisos';
-import { Aviso, Carregando, Nota, TituloSecao } from '../ui/base';
+import { Aviso, Carregando, Nota } from '../ui/base';
 import { BotaoDuplo } from '../ui/Botoes';
 import { recarregarPapeisEscritos } from '../ui/papeisEscritos';
 import { OPCAO_ESCREVER } from '../regras/papelEscrito';
+import { propsDoBloco } from './blocosDasConfiguracoes';
+import { Recolhivel } from '../ui/Recolhivel';
 
 export function PapeisEscritos() {
   const [papeis, setPapeis] = useState<PapelEscrito[] | null>(null);
@@ -28,8 +30,7 @@ export function PapeisEscritos() {
     } catch (e) { falha(e); }
   }
 
-  return <section className="cartao config-campos config-papeis-escritos" aria-labelledby="tPapeisEscritos">
-    <TituloSecao id="tPapeisEscritos">Papéis escritos nos processos</TituloSecao>
+  return <Recolhivel {...propsDoBloco('papeis')} className="cartao config-campos config-papeis-escritos">
     <Nota>Os papéis do cliente que a equipe escreveu nos processos, em "{OPCAO_ESCREVER}". Eles aparecem nos próximos cadastros. Tirar um
       papel da lista não muda os processos que já o usam: eles continuam com o nome.</Nota>
     {erroLeitura ? <Aviso tipo="erro">{erroLeitura}</Aviso>
@@ -45,5 +46,5 @@ export function PapeisEscritos() {
         </tr>)}</tbody>
       </table></div>
       : <Nota>Nenhum papel escrito ainda.</Nota>}
-  </section>;
+  </Recolhivel>;
 }

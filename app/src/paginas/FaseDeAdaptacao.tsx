@@ -3,8 +3,10 @@ import { useState } from 'react';
 import { SD } from '../dados';
 import { equipeEditaTudo } from '../regras/equipeVeTudo';
 import { avisar, falha } from '../ui/avisos';
-import { Nota, TituloSecao } from '../ui/base';
+import { Nota } from '../ui/base';
 import { useSessao } from '../ui/sessao';
+import { propsDoBloco } from './blocosDasConfiguracoes';
+import { Recolhivel } from '../ui/Recolhivel';
 
 /** O que a tela confirma depois de mudar. */
 const AO_MUDAR: Record<'ligada' | 'desligada', string> = {
@@ -29,12 +31,11 @@ export function FaseDeAdaptacao() {
     }
     setOcupado(false);
   }
-  return <section className="cartao form-grade config campos" aria-labelledby="tFase">
-    <TituloSecao id="tFase">Fase de adaptação</TituloSecao>
+  return <Recolhivel {...propsDoBloco('fase')} className="cartao form-grade config campos">
     <label className="perfil-no-site">
       <input type="checkbox" checked={ligada} disabled={ocupado} onChange={e => void mudar(e.target.checked)} />
       Toda a equipe vê e edita tudo, menos o financeiro
     </label>
     <Nota>Ao desligar, volta a regra normal: cada pessoa vê e altera só o que é dela. Excluir de vez continua com quem criou e com os administradores.</Nota>
-  </section>;
+  </Recolhivel>;
 }

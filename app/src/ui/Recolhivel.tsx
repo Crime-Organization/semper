@@ -1,6 +1,6 @@
 // Seção que recolhe e expande (cartões de pessoa, contrato, demanda...). O conteúdo só é montado
 // quando aberto: nada é consultado no banco enquanto a seção está fechada.
-// Toda seção começa recolhida. Com "preferencia", a escolha de cada usuário (aberta ou fechada) fica guardada e vale
+// A seção começa recolhida (ou aberta, com `abertaSemPreferencia`: os blocos da página Configurações, #450). Com "preferencia", a escolha de cada usuário (aberta ou fechada) fica guardada e vale
 // na próxima vez. Toda seção tem ícone.
 // Dentro de um grupo (<GrupoDeSecoes>, que o painel do cartão põe em volta do conteúdo), cada seção se inscreve, e a
 // primeira mostra, logo acima dela e à direita, o botão "Expandir tudo" (ou "Recolher tudo", se já estão todas abertas),
@@ -21,6 +21,9 @@
 // ligar nem de criar: quem está dentro atende a corrente com usePedidoDeLigar (a busca ou o formulário de ligar abre ali) e o "+"
 // com usePedidoDeNovo, e os dois dizem se o título já tem o botão, para quem está dentro não repetir o seu. Com mais de um tipo
 // (ex.: recurso e incidental), a corrente ou o "+" abre um menu pequeno, um item por tipo.
+// Desde a #450, a seção também serve de bloco de uma página (`naPagina`: o título é um h2, do tamanho do TituloSecao, e a seção
+// pode ser um cartão, com `className`). Com `ancora`, a seção ganha esse id, vira uma região com o nome do título e pode ser aberta
+// de fora, por abrirSecao (o índice no topo das Configurações), que também leva até ela.
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Link } from 'react-router';
 import type { TipoDeAtalho } from '../regras/atalhosDoCartao';
@@ -42,6 +45,19 @@ interface Inscricao {
 }
 /** O que o botão precisa: qual seção é a primeira, o alcance (no nome dele), se estão todas abertas e como abrir ou fechar todas. */
 interface EstadoDoGrupo { primeira: string | null; alcance?: string; todasAbertas: boolean; definirTodas: (aberta: boolean) => void }
+/** Quem abre cada seção com âncora (abrirSecao): a âncora e a função que a abre e leva até ela. */
+const abridores = new Map<string, () => void>();
+
+/**
+ * Abre a seção da âncora (sem mudar a escolha guardada), rola até ela e põe o foco no título (#450: o índice das Configurações).
+ * Devolve se a achou.
+ */
+export function abrirSecao(ancora: string) {
+  const abrir = abridores.get(ancora);
+  abrir?.();
+  return !!abrir;
+}
+
 const InscricaoNoGrupo = createContext<Inscricao | null>(null);
 const EstadoDoGrupo = createContext<EstadoDoGrupo | null>(null);
 
@@ -219,6 +235,14 @@ interface Props {
    * acrescentar, só enquanto o "+" aparece (no cartão arquivado ou só para ler, nenhum).
    */
   atalho?: TipoDeAtalho;
+  /** Sem escolha guardada, começa aberta (#450: os blocos das Configurações). */
+  abertaSemPreferencia?: boolean;
+  /** O id da seção, que a torna uma região com o nome do título e deixa abri-la de fora, com abrirSecao (#450). */
+  ancora?: string;
+  /** Bloco de uma página, e não seção de cartão: o título é um h2, do tamanho do TituloSecao (#450). */
+  naPagina?: boolean;
+  /** Classes a mais da seção (ex.: "cartao", para o bloco virar um cartão). */
+  className?: string;
   children: ReactNode;
 }
 
@@ -250,10 +274,11 @@ function BotaoDoTitulo({ icone, rotulo, menu, indisponivel, aoClicar, botaoRef, 
     onClick={e => { if (!indisponivel) aoClicar(e.currentTarget); }}><Icone nome={icone} tam={ICONE_DO_MINI} /></button>;
 }
 
-export function Recolhivel({ titulo, icone, preferencia, contador, foraDoExpandirTudo = false, abertaAoIniciar = false, novo: pedido, ligar: pedidoDeLigar, atalho, children }: Props) {
+export function Recolhivel({ titulo, icone, preferencia, contador, foraDoExpandirTudo = false, abertaAoIniciar = false, novo: pedido, ligar: pedidoDeLigar, atalho,
+  abertaSemPreferencia = false, ancora, naPagina = false, className, children }: Props) {
   const novo = useNovoNoCartao(pedido);
   const ligar = useNovoNoCartao(pedidoDeLigar);
-  const [aberto, setAberto] = useState(() => abertaAoIniciar || (preferencia ? lerPreferencia(preferencia, false) : false));
+  const [aberto, setAberto] = useState(() => abertaAoIniciar || (preferencia ? lerPreferencia(preferencia, abertaSemPreferencia) : abertaSemPreferencia));
   const id = useId();
   const inscricao = useContext(InscricaoNoGrupo);
   const estado = useContext(EstadoDoGrupo);
@@ -317,14 +342,23 @@ export function Recolhivel({ titulo, icone, preferencia, contador, foraDoExpandi
     const formulario = [...corpo.current?.querySelectorAll('form') ?? []].find(f => !antes.has(f));
     primeiroCampo(formulario)?.focus();
   }, [aAtender, ligarAAtender]);
+  useEffect(() => {
+    if (!ancora) return;
+    abridores.set(ancora, () => { setAberto(true); irAte(secao.current, botaoDoTitulo.current); });
+    return () => { abridores.delete(ancora); };
+  }, [ancora]);
   const comAcoes = !!novo || !!ligar;
+  const Titulo = naPagina ? 'h2' : 'h3';
+  const idDoTitulo = ancora && ancora + '-titulo';
+  const classes = ['bloco recolhivel', naPagina && 'na-pagina', className].filter(Boolean).join(' ');
+  const classesDoTitulo = [naPagina && 'secao', comAcoes && 'com-novo'].filter(Boolean).join(' ') || undefined;
   const fecharMenu = () => setMenu(null);
   return <>
     {noGrupo && estado?.primeira === id && <ExpandirTudo estado={estado} />}
-    <section className="bloco recolhivel" ref={secao}>
+    <section className={classes} ref={secao} id={ancora} aria-labelledby={idDoTitulo}>
       {/* Com a corrente ou o "+", eles ficam entre o número e a seta (um botão não pode ir dentro do outro): o resto da linha, até a
           seta, também abre e fecha a seção. */}
-      <h3 className={comAcoes ? 'com-novo' : undefined}>
+      <Titulo id={idDoTitulo} className={classesDoTitulo}>
         <button ref={botaoDoTitulo} type="button" className="recolher" aria-expanded={aberto} aria-controls={id} onClick={alternar}>
           <Icone nome={icone} tam={ICONE_DO_TITULO_DE_SECAO} />{titulo}
           {contador !== undefined && <Contador apagado={!contador}>{contador}</Contador>}
@@ -339,7 +373,7 @@ export function Recolhivel({ titulo, icone, preferencia, contador, foraDoExpandi
             ? <BotaoDoTitulo icone="mais" rotulo={novo.rotulo} menu aoClicar={botao => setMenu({ de: 'novo', botao })} />
             : <BotaoDoTitulo icone="mais" rotulo={novo.rotulo} menu={novo.menu} indisponivel={novo.indisponivel} motivoId={id + '-novo'} aoClicar={pedirNovo} botaoRef={botaoDoNovo} />)}
         {comAcoes && <span className="recolher-resto" aria-hidden="true" onClick={alternar}><span className="recolher-seta"><Icone nome="abaixo" tam={TAMANHO_DA_SETA} /></span></span>}
-      </h3>
+      </Titulo>
       {/* Os motivos dos botões desligados do título, fora dele (no nome da seção, o leitor de tela os leria a cada vez). */}
       {ligar && !temOpcoes(ligar) && ligar.indisponivel && <span className="sr" id={id + '-corrente'}>{ligar.indisponivel}</span>}
       {novo && 'indisponivel' in novo && novo.indisponivel && <span className="sr" id={id + '-novo'}>{novo.indisponivel}</span>}

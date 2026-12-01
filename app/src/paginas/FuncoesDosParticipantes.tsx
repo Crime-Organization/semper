@@ -7,10 +7,12 @@ import { SD, type FuncaoNaTarefa } from '../dados';
 import { TAMANHO_FUNCAO_NA_TAREFA } from '../dados/limites';
 import { dadosDaFuncao, errosDaFuncao, formDaFuncao, FUNCAO_NOVA, funcoesNaOrdem, type FormDaFuncao } from '../regras/funcoesNaTarefa';
 import { falha, feito, useMudancas } from '../ui/avisos';
-import { Aviso, BotaoDeIcone, Campo, Carregando, Escolhas, estiloBotao, Nota, propsDoCampo, Selo, TituloSecao } from '../ui/base';
+import { Aviso, BotaoDeIcone, Campo, Carregando, Escolhas, estiloBotao, Nota, propsDoCampo, Selo } from '../ui/base';
 import { BotaoDuplo } from '../ui/Botoes';
 import { recarregarFuncoes } from '../ui/funcoesNaTarefa';
 import { Icone } from '../ui/Icone';
+import { propsDoBloco } from './blocosDasConfiguracoes';
+import { Recolhivel } from '../ui/Recolhivel';
 
 /** O que o formulário está fazendo: nada (null), criando (sem id) ou mudando uma função. */
 type Edicao = { id?: string } | null;
@@ -67,8 +69,7 @@ export function FuncoesDosParticipantes() {
     } catch (e) { falha(e); }
   }
 
-  return <section className="cartao config-campos" aria-labelledby="tFuncoes">
-    <TituloSecao id="tFuncoes">Funções dos participantes da tarefa</TituloSecao>
+  return <Recolhivel {...propsDoBloco('funcoes')} className="cartao config-campos">
     <Nota>Por que cada participante está na tarefa. A função de execução diz quem recebeu a tarefa para fazer e conta em "Delegadas a mim".
       Quem entra numa tarefa sem escolher fica com a primeira função da lista que não é de execução. A função não muda quem vê a tarefa.</Nota>
 
@@ -96,5 +97,5 @@ export function FuncoesDosParticipantes() {
         <button type="button" className={estiloBotao()} onClick={() => setEdicao(null)}>Cancelar</button>
       </div>
     </form> : <div><button type="button" className={estiloBotao()} onClick={() => abrirForm()}><Icone nome="mais" tam={15} /> Nova função</button></div>}
-  </section>;
+  </Recolhivel>;
 }

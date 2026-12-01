@@ -9,10 +9,12 @@ import {
   semUso, textoDosContratos, trocaPedeConferencia
 } from '../regras/objetos';
 import { avisar, falha, feito, useMudancas } from '../ui/avisos';
-import { Aviso, BotaoDeIcone, Campo, Carregando, Escolhas, estiloBotao, Nota, propsDoCampo, Selo, TituloSecao } from '../ui/base';
+import { Aviso, BotaoDeIcone, Campo, Carregando, Escolhas, estiloBotao, Nota, propsDoCampo, Selo } from '../ui/base';
 import { BotaoDuplo } from '../ui/Botoes';
 import { Icone } from '../ui/Icone';
 import { SepararObjeto } from './SepararObjeto';
+import { propsDoBloco } from './blocosDasConfiguracoes';
+import { Recolhivel } from '../ui/Recolhivel';
 
 /** O objeto sendo corrigido: o id e o nome como está no campo. */
 type Correcao = { id: string; nome: string } | null;
@@ -83,8 +85,7 @@ export function ObjetosDeContrato() {
     await ler();
   }
 
-  return <section className="cartao config-campos" aria-labelledby="tObjetos">
-    <TituloSecao id="tObjetos">Objetos de contrato</TituloSecao>
+  return <Recolhivel {...propsDoBloco('objetos')} className="cartao config-campos">
     <Nota>A lista que aparece como sugestão no cadastro de contrato. Corrigir um nome muda também os contratos e as demandas que o usam. Para juntar repetidos, marque-os na tabela.</Nota>
 
     <div className="config-campos-acoes">
@@ -143,5 +144,5 @@ export function ObjetosDeContrato() {
         <button type="button" className={estiloBotao()} onClick={() => setMarcados([])}>Desmarcar</button>
       </div>
     </div>}
-  </section>;
+  </Recolhivel>;
 }

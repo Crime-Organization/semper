@@ -30,6 +30,55 @@ test.describe('Configurações do escritório', () => {
   });
 });
 
+// #450: cada bloco recolhe pelo título, e o índice no topo leva a ele e o abre.
+test.describe('Blocos das Configurações', () => {
+  test('quando o administrador recolhe um bloco pelo título, então ele continua recolhido ao voltar à página, e o título o abre de novo', async ({ page }) => {
+    // Dado
+    await page.goto('/configuracoes/');
+    const google = page.getByRole('region', { name: 'Conta Google' });
+    const titulo = google.getByRole('button', { name: 'Conta Google', exact: true });
+    await expect(google.getByRole('button', { name: 'Conectar conta Google' })).toBeVisible();
+    // Quando
+    await titulo.click();
+    await page.reload();
+    // Então
+    await expect(titulo).toHaveAttribute('aria-expanded', 'false');
+    await expect(google.getByRole('button', { name: 'Conectar conta Google' })).toHaveCount(0);
+    await titulo.click();
+    await expect(google.getByRole('button', { name: 'Conectar conta Google' })).toBeVisible();
+  });
+
+  test('dado um bloco recolhido, quando o administrador clica nele no índice do topo, então a página vai até ele e o abre', async ({ page }) => {
+    // Dado
+    await page.goto('/configuracoes/');
+    const google = page.getByRole('region', { name: 'Conta Google' });
+    await google.getByRole('button', { name: 'Conta Google', exact: true }).click();
+    // Quando
+    await page.getByRole('navigation', { name: 'Nesta página' }).getByRole('link', { name: 'Conta Google' }).click();
+    // Então
+    await expect(google.getByRole('button', { name: 'Conectar conta Google' })).toBeInViewport();
+    await expect(google.getByRole('button', { name: 'Conta Google', exact: true })).toBeFocused();
+  });
+
+  test('dado só o teclado, quando o administrador usa Enter no título e no índice, então recolhe, abre e chega ao bloco', async ({ page }) => {
+    // Dado
+    await page.goto('/configuracoes/');
+    const contato = page.getByRole('region', { name: 'Contato', exact: true });
+    const titulo = contato.getByRole('button', { name: 'Contato', exact: true });
+    // Quando
+    await titulo.focus();
+    await page.keyboard.press('Enter');
+    // Então
+    await expect(contato.getByLabel('Telefone')).toHaveCount(0);
+    // Quando
+    await page.getByRole('navigation', { name: 'Nesta página' }).getByRole('link', { name: 'Contato', exact: true }).focus();
+    await page.keyboard.press('Enter');
+    // Então
+    await expect(contato.getByLabel('Telefone')).toBeVisible();
+    await expect(titulo).toBeFocused();
+  });
+});
+
 // No banco fictício não há Google: "Conectar conta Google" volta direto como se a autorização tivesse dado certo.
 test.describe('Conta Google do escritório', () => {
   test('quando o administrador conecta a conta Google, então volta a Configurações com a conta ligada e um aviso', async ({ page }) => {
@@ -146,6 +195,7 @@ test.describe('Conta Google do escritório', () => {
     await expect(page.getByText('Primeira sincronização feita: 1 contato do Google ligado a pessoas do SEMPER, 2 contatos para conferir.', { exact: false })).toBeVisible();
     const lista = contatos.getByRole('region', { name: /Para conferir/ });
     await expect(lista.getByRole('heading', { name: /Para conferir/ })).toContainText('2');
+    await lista.getByRole('button', { name: /Para conferir/ }).click();
     const maria = lista.getByRole('group', { name: 'Contato do Google: Maria Aparecida Exemplo' });
     await expect(maria).toContainText('Só o nome bate');
     await maria.getByRole('button', { name: 'Ligar a MARIA APARECIDA EXEMPLO' }).click();
@@ -172,6 +222,7 @@ test.describe('Conta Google do escritório', () => {
       await SD.pessoaCriar({ tipo: 'pf', nome: 'MARIA APARECIDA DE OUTRA FAMILIA' });
     });
     await page.reload();
+    await contatos.getByRole('button', { name: /Para conferir/ }).click();
     const item = contatos.getByRole('group', { name: 'Contato do Google: Maria Aparecida Exemplo' });
     // Quando
     await item.getByRole('button', { name: 'Procurar outra pessoa' }).click();
@@ -191,6 +242,7 @@ test.describe('Conta Google do escritório', () => {
     // Quando
     await contatos.getByRole('button', { name: 'Sincronizar agora' }).click();
     // Então
+    await contatos.getByRole('button', { name: /Para conferir/ }).click();
     const repetido = contatos.getByRole('group', { name: 'Contato do Google: José da Silva Teste' });
     await expect(repetido).toContainText('Repetido');
     await expect(repetido.getByRole('list', { name: 'Pessoas possíveis' })).toContainText('Já ligada a outro contato do Google');

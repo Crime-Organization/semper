@@ -5,10 +5,11 @@ import { SD, type CampoDeProcesso } from '../dados';
 import { TAMANHO_CAMPO } from '../dados/limites';
 import { CAMPO_NOVO, dadosDoCampo, errosDoFormDoCampo, formDoCampo, ONDE_APARECE, TIPOS_DE_CAMPO, TIPOS_DE_CAMPO_EM_ORDEM, type FormDoCampo } from '../regras/camposDeProcesso';
 import { falha, feito, useMudancas } from '../ui/avisos';
-import { Aviso, BotaoDeIcone, Campo, Carregando, estiloBotao, Nota, propsDoCampo, TituloSecao } from '../ui/base';
+import { Aviso, BotaoDeIcone, Campo, Carregando, estiloBotao, Nota, propsDoCampo } from '../ui/base';
 import { BotaoDuplo } from '../ui/Botoes';
 import { Icone } from '../ui/Icone';
 import { Recolhivel } from '../ui/Recolhivel';
+import { propsDoBloco } from './blocosDasConfiguracoes';
 
 /** O que o formulário está fazendo: nada (null), criando ou mudando um campo. */
 type Edicao = { id?: string; bloquearTipo: boolean } | null;
@@ -71,8 +72,7 @@ export function CamposDoProcesso() {
     await ler();
   }
 
-  return <section className="cartao config-campos" aria-labelledby="tCampos">
-    <TituloSecao id="tCampos">Campos dos processos</TituloSecao>
+  return <Recolhivel {...propsDoBloco('campos')} className="cartao config-campos">
     <Nota>Campos próprios do escritório, que aparecem no cadastro e no cartão dos processos. Nenhum é obrigatório.</Nota>
 
     {ativos.length ? <div className="tabela"><table>
@@ -115,5 +115,5 @@ export function CamposDoProcesso() {
         <button type="button" className={estiloBotao({ forma: 'mini' })} aria-label={`Reativar o campo ${c.nome}`} onClick={() => { apagar(c, false).catch(falha); }}>Reativar</button>
       </li>)}</ul>
     </Recolhivel>}
-  </section>;
+  </Recolhivel>;
 }

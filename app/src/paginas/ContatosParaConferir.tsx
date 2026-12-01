@@ -8,9 +8,10 @@ import { SD, type ContatoParaConferir, type DecisaoDoContato, type PessoaPossive
 import { fmtData, fmtTelefone } from '../regras/pessoa';
 import { AO_DECIDIR, aniversarioParaMostrar, JA_LIGADA, MOTIVOS_PARA_CONFERIR } from '../regras/sincronizacaoGoogle';
 import { avisar, falha } from '../ui/avisos';
-import { Cartao, Carregando, Contador, estiloBotao, Nota, Selo } from '../ui/base';
+import { Cartao, Carregando, estiloBotao, Nota, Selo } from '../ui/base';
 import { Botao } from '../ui/Botoes';
 import { BuscaPessoa } from '../ui/BuscaPessoa';
+import { Recolhivel } from '../ui/Recolhivel';
 
 /** Os dados de uma pessoa possível numa linha: telefones, e-mails e o nascimento (ou a abertura). */
 function resumoDaPessoa(p: PessoaPossivel) {
@@ -36,14 +37,15 @@ export function ContatosParaConferir({ aoMudar }: { aoMudar: () => unknown }) {
 
   if (!lista) return <Carregando />;
   if (!lista.length) return null;
-  return <section className="config-conferir" aria-labelledby="tParaConferir">
-    <h4 id="tParaConferir" className="config-conferir-titulo">Para conferir <Contador>{lista.length}</Contador></h4>
+  // A lista pode ser longa: começa recolhida, com o número no título, e o SEMPER lembra se a pessoa a deixou aberta (#450).
+  return <Recolhivel titulo="Para conferir" icone="lista" preferencia="configuracoes.google.paraConferir" contador={lista.length} ancora="para-conferir"
+    className="config-conferir">
     <Nota>Estes contatos já estavam no Google e podem ser de alguém do escritório. Até você decidir, as pessoas possíveis
       não vão ao Google, para não criar contatos repetidos.</Nota>
     <ul className="config-conferir-lista">
       {lista.map(k => <li key={k.id}><ItemParaConferir k={k} decidir={d => decidir(k, d)} /></li>)}
     </ul>
-  </section>;
+  </Recolhivel>;
 }
 
 function ItemParaConferir({ k, decidir }: { k: ContatoParaConferir; decidir: (d: DecisaoDoContato) => Promise<void> }) {

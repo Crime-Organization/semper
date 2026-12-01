@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 // Padrão dos testes (Dado / Quando / Então): veja app/TESTES.md.
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { CriarNoCartao } from './ItensLigados';
 import { iniciarPreferencias, lerPreferencia } from './preferencias';
-import { GrupoDeSecoes, Recolhivel, usePedidoDeLigar, usePedidoDeNovo } from './Recolhivel';
+import { abrirSecao, GrupoDeSecoes, Recolhivel, usePedidoDeLigar, usePedidoDeNovo } from './Recolhivel';
 import { MemoryRouter } from 'react-router';
 
 describe('Seção recolhível', () => {
@@ -54,6 +54,42 @@ describe('Seção recolhível', () => {
     // Então
     expect(screen.getByRole('button', { name: 'Nunca mexida' })).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByRole('button', { name: 'Já aberta' })).toHaveAttribute('aria-expanded', 'true');
+  });
+});
+
+describe('Bloco de página (#450: as Configurações)', () => {
+  it('dado um bloco sem escolha guardada, quando aparece, então começa aberto, é uma região com o nome do título e o título é um h2', () => {
+    // Dado
+    iniciarPreferencias({});
+    // Quando
+    render(<Recolhivel titulo="Salas" icone="calendario" preferencia="teste.bloco.salas" ancora="bloco-salas" abertaSemPreferencia naPagina><p>Sala azul</p></Recolhivel>);
+    // Então
+    expect(screen.getByRole('region', { name: 'Salas' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Salas', level: 2 })).toBeInTheDocument();
+    expect(screen.getByText('Sala azul')).toBeInTheDocument();
+  });
+
+  it('dado o bloco que a pessoa deixou fechado, quando aparece de novo, então continua fechado', () => {
+    // Dado
+    iniciarPreferencias({ 'teste.bloco.salas': false });
+    // Quando
+    render(<Recolhivel titulo="Salas" icone="calendario" preferencia="teste.bloco.salas" abertaSemPreferencia><p>Sala azul</p></Recolhivel>);
+    // Então
+    expect(screen.queryByText('Sala azul')).not.toBeInTheDocument();
+  });
+
+  it('dado um bloco fechado com âncora, quando o índice pede para abri-lo, então ele abre, o foco vai ao título e a escolha guardada não muda', async () => {
+    // Dado
+    iniciarPreferencias({ 'teste.bloco.salas': false });
+    render(<Recolhivel titulo="Salas" icone="calendario" preferencia="teste.bloco.salas" ancora="bloco-salas"><p>Sala azul</p></Recolhivel>);
+    // Quando
+    const achou = await act(async () => abrirSecao('bloco-salas'));
+    // Então
+    expect(achou).toBe(true);
+    expect(screen.getByText('Sala azul')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Salas' })).toHaveFocus();
+    expect(lerPreferencia('teste.bloco.salas', true)).toBe(false);
+    expect(abrirSecao('bloco-que-nao-existe')).toBe(false);
   });
 });
 

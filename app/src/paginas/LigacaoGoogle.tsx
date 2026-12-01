@@ -7,10 +7,12 @@ import { useSearchParams } from 'react-router';
 import { SD, type LigacaoGoogle as Ligacao, type ResultadoDaLigacao } from '../dados';
 import { avisar, falha } from '../ui/avisos';
 import { BotaoDuplo } from '../ui/Botoes';
-import { Carregando, estiloBotao, Nota, TituloSecao } from '../ui/base';
+import { Carregando, estiloBotao, Nota } from '../ui/base';
 import { dataHora } from '../ui/util';
 import { AgendasNoGoogle } from './AgendasNoGoogle';
 import { SincronizacaoDosContatos } from './SincronizacaoDosContatos';
+import { propsDoBloco } from './blocosDasConfiguracoes';
+import { Recolhivel } from '../ui/Recolhivel';
 
 /** O que cada resultado da volta do Google mostra (o servidor põe ?google=… no endereço). */
 const RESULTADOS: Record<ResultadoDaLigacao, { ok: boolean; texto: string }> = {
@@ -71,8 +73,7 @@ export function LigacaoGoogle() {
     catch (e) { falha(e); }
   }
 
-  return <section className="cartao config-google" aria-labelledby="tGoogle">
-    <TituloSecao id="tGoogle">Conta Google</TituloSecao>
+  return <Recolhivel {...propsDoBloco('google')} className="cartao config-google">
     <Nota>Ligue a conta Google do escritório para o SEMPER criar e atualizar os contatos dela e as agendas do escritório.
       A autorização fica guardada no servidor do SEMPER, protegida; ninguém a vê pelo navegador.</Nota>
     {ligacao === undefined ? <Carregando />
@@ -88,5 +89,5 @@ export function LigacaoGoogle() {
       : <div className="acoes">
         <button type="button" className={estiloBotao({ variante: 'principal' })} disabled={indo} onClick={conectar}>{indo ? 'Abrindo o Google…' : 'Conectar conta Google'}</button>
       </div>}
-  </section>;
+  </Recolhivel>;
 }

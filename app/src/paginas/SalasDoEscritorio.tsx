@@ -6,10 +6,11 @@ import { SD, type Sala } from '../dados';
 import { TAMANHO_SALA } from '../dados/limites';
 import { capacidadeDaSala, dadosDaSala, errosDaSala, formDaSala, nomeDaSala, SALA_NOVA, type FormDaSala } from '../regras/sala';
 import { falha, feito, useMudancas } from '../ui/avisos';
-import { Aviso, BotaoDeIcone, Campo, Carregando, estiloBotao, Nota, propsDoCampo, TituloSecao } from '../ui/base';
+import { Aviso, BotaoDeIcone, Campo, Carregando, estiloBotao, Nota, propsDoCampo } from '../ui/base';
 import { BotaoDuplo } from '../ui/Botoes';
 import { Icone } from '../ui/Icone';
 import { Recolhivel } from '../ui/Recolhivel';
+import { propsDoBloco } from './blocosDasConfiguracoes';
 
 /** O que o formulário está fazendo: nada (null), criando (sem id) ou mudando uma sala. */
 type Edicao = { id?: string } | null;
@@ -66,8 +67,7 @@ export function SalasDoEscritorio() {
     await ler();
   }
 
-  return <section className="cartao config-campos" aria-labelledby="tSalas">
-    <TituloSecao id="tSalas">Salas</TituloSecao>
+  return <Recolhivel {...propsDoBloco('salas')} className="cartao config-campos">
     <Nota>As salas do escritório, para marcar os compromissos nelas. O SEMPER não deixa marcar dois compromissos na mesma sala no mesmo horário.</Nota>
 
     {ativas.length ? <div className="tabela"><table>
@@ -101,5 +101,5 @@ export function SalasDoEscritorio() {
         <button type="button" className={estiloBotao({ forma: 'mini' })} aria-label={`Reativar a sala ${s.nome}`} onClick={() => { ativar(s, true).catch(falha); }}>Reativar</button>
       </li>)}</ul>
     </Recolhivel>}
-  </section>;
+  </Recolhivel>;
 }

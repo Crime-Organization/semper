@@ -1520,6 +1520,9 @@ button.grupo-pilula:focus-visible, button.grupo-pilula[aria-expanded="true"] { o
 .recolher-seta { margin-left: auto; display: inline-flex; transition: transform .2s }
 .recolher[aria-expanded="true"] .recolher-seta { transform: rotate(180deg) }
 .bloco-corpo { display: flex; flex-direction: column; gap: 10px }
+/* O bloco de uma página que recolhe (naPagina, #450: as Configurações): o título é o do TituloSecao, sem a linha de cima das seções do cartão; o corpo mantém o vão do bloco. */
+.recolhivel.na-pagina { border-top: 0; padding-top: 0 }
+.recolhivel.na-pagina > .bloco-corpo { gap: inherit }
 
 /* Vínculos entre pessoas (seção do cartão) */
 .vinculos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px }

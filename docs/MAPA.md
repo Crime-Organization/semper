@@ -606,7 +606,7 @@ Os dados do escritório se gravam por `escritorioSalvar` (em `DadosEquipe`) e ch
 
 - **Tabelas:** `escritorios` (base), `plataforma_donos` (base); entre parênteses, a migração que a cria
 - **Migrações:** (supabase/migrations/) 20261024000001_base, 20261027000008_identidade_escritorio, 20261027000009_contratos, 20261027000017_demandas, 20261027000020_tarefas, 20261031100000_cnpj_com_letras, 20261101155218_processos, 20261102135353_painel_de_processos, 20261102141258_compromissos, 20261103115248_dono_da_plataforma_ao_cadastrar, 20261113081038_escritorio_novo, 20261117143714_anotacoes
-- **Telas:** (app/src/paginas/) Configuracoes.css, Configuracoes.tsx
+- **Telas:** (app/src/paginas/) Configuracoes.css, Configuracoes.tsx, blocosDasConfiguracoes.ts
 - **Rotas:** `/configuracoes/`
 - **Testes do banco:** na raiz do projeto, com o Docker ligado e o banco local de pé (`npx supabase db start`), `npx supabase test db supabase/tests/escritorio_novo.test.sql`
 - **Testes unitários:** na pasta app, `npx vitest run src/paginas/Configuracoes.test.tsx`

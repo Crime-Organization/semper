@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Padrão dos testes (Dado / Quando / Então): veja app/TESTES.md.
 // O banco fictício sempre entra como administrador; aqui a página é aberta como quem não é.
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Configuracoes from './Configuracoes';
@@ -49,5 +49,26 @@ describe('Os papéis escritos nos processos, nas Configurações (#443)', () => 
     abrir();
     // Então
     expect(screen.queryByRole('heading', { name: 'Papéis escritos nos processos' })).toBeNull();
+  });
+});
+
+describe('O índice no topo das Configurações (#450)', () => {
+  beforeEach(() => { sessao.ehAdmin = true; });
+
+  it('dado o administrador só com o módulo Processos, quando abre a página, então o índice tem um link para cada bloco que aparece', () => {
+    // Dado
+    sessao.modulos = { processos: true };
+    // Quando
+    render(<MemoryRouter initialEntries={['/configuracoes/']}><Routes>
+      <Route path="/configuracoes/" element={<Configuracoes />} />
+    </Routes></MemoryRouter>);
+    // Então
+    const indice = screen.getByRole('navigation', { name: 'Nesta página' });
+    const links = within(indice).getAllByRole('link').map(a => [a.textContent, a.getAttribute('href')]);
+    expect(links).toEqual([
+      ['Instituição', '#bloco-instituicao'], ['Endereço', '#bloco-endereco'], ['Contato', '#bloco-contato'],
+      ['Fase de adaptação', '#bloco-fase'], ['Conta Google', '#bloco-google'],
+      ['Campos dos processos', '#bloco-campos'], ['Papéis escritos nos processos', '#bloco-papeis']
+    ]);
   });
 });

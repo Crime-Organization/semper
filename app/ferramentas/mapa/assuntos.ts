@@ -445,7 +445,7 @@ export const ASSUNTOS: Assunto[] = [
     titulo: 'Configurações e escritório',
     resumo: 'As Configurações do escritório: os dados e a marca (nome, logomarca, CNPJ), os módulos ligados, o escritório novo e os donos da plataforma.\n'
       + 'Os dados do escritório se gravam por `escritorioSalvar` (em `DadosEquipe`) e chegam às telas no contexto de quem entrou (`contexto`, em `DadosSessao`).',
-    arquivos: ['Configuracoes', 'configuracoes', 'marca-do-escritorio', 'identidade_escritorio', 'dono_da_plataforma_ao_cadastrar', 'escritorio_novo'],
+    arquivos: ['Configuracoes', 'blocosDasConfiguracoes', 'configuracoes', 'marca-do-escritorio', 'identidade_escritorio', 'dono_da_plataforma_ao_cadastrar', 'escritorio_novo'],
     tabelas: ['escritorios', 'plataforma_donos'],
     rotas: ['configuracoes'],
     armadilhas: [

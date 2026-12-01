@@ -2,14 +2,15 @@
 // escritório (barra lateral, título da aba, mensagem de convite), a logomarca na barra lateral (#323), e os demais dados ficam prontos para
 // contratos e procurações. O SEMPER não tem nome de escritório fixo: tudo vem daqui. Aqui também ficam as salas do escritório (#308),
 // a lista de objetos de contrato (#281), as funções dos participantes da tarefa (#313) e os papéis escritos nos processos (#443).
-import { useRef, useState, type ChangeEvent, type FormEvent, type InputHTMLAttributes, type ReactNode, type Ref } from 'react';
+// Desde a #450, cada bloco recolhe pelo título (blocosDasConfiguracoes.ts) e o índice no topo leva a ele e o abre.
+import { useRef, useState, type ChangeEvent, type ComponentType, type FormEvent, type InputHTMLAttributes, type ReactNode, type Ref } from 'react';
 import { Navigate } from 'react-router';
 import { SD, type DadosEscritorio } from '../dados';
 import { cnpjValido, dig, emailValido, fmtCEP, fmtCNPJ, limparDocumento, MASCARAS, nomeProprio, UFS } from '../regras/pessoa';
 import { consultarCEP, consultarCNPJ } from '../dados/consultas';
 import { TAMANHO_ESCRITORIO } from '../dados/limites';
 import { avisar, falha, feito } from '../ui/avisos';
-import { estiloBotao, naGrade, Nota, TituloSecao, type TamanhoNaGrade } from '../ui/base';
+import { estiloBotao, naGrade, Nota, type TamanhoNaGrade } from '../ui/base';
 import { useSessao } from '../ui/sessao';
 import { useTitulo } from '../ui/util';
 import { TituloComAjuda } from '../ui/BotaoDeAjuda';
@@ -20,6 +21,8 @@ import { ObjetosDeContrato } from './ObjetosDeContrato';
 import { SalasDoEscritorio } from './SalasDoEscritorio';
 import { FuncoesDosParticipantes } from './FuncoesDosParticipantes';
 import { PapeisEscritos } from './PapeisEscritos';
+import { abrirSecao, Recolhivel } from '../ui/Recolhivel';
+import { ancoraDoBloco, BLOCOS_DAS_CONFIGURACOES, blocosQueAparecem, propsDoBloco, type BlocoDasConfiguracoes } from './blocosDasConfiguracoes';
 import './Configuracoes.css';
 
 export default function Configuracoes() {
@@ -31,6 +34,27 @@ export default function Configuracoes() {
 
 type Campo = Exclude<keyof DadosEscritorio, 'logo'>;
 type Form = Record<Campo, string>;
+/** O bloco de cada campo: ao salvar com erro, o bloco do primeiro campo errado abre, para o foco chegar a ele. */
+const BLOCO_DO_CAMPO: Record<Campo, BlocoDasConfiguracoes> = {
+  nome: 'instituicao', cnpj: 'instituicao', oab_registro: 'instituicao',
+  cep: 'endereco', logradouro: 'endereco', numero: 'endereco', complemento: 'endereco', bairro: 'endereco', municipio: 'endereco', uf: 'endereco',
+  telefone: 'contato', email: 'contato', site: 'contato'
+};
+/** Os blocos de fora do formulário dos dados, cada um com a sua tela. */
+const BLOCOS_AVULSOS: Partial<Record<BlocoDasConfiguracoes, ComponentType>> = {
+  fase: FaseDeAdaptacao, google: LigacaoGoogle, campos: CamposDoProcesso, papeis: PapeisEscritos,
+  salas: SalasDoEscritorio, objetos: ObjetosDeContrato, funcoes: FuncoesDosParticipantes
+};
+
+/** O índice do topo (#450): um link por bloco; o clique abre o bloco, se estiver fechado, e leva até ele. */
+function IndiceDasConfiguracoes({ blocos }: { blocos: BlocoDasConfiguracoes[] }) {
+  return <nav className="config-indice" aria-label="Nesta página">
+    <ul>{blocos.map(b => <li key={b}>
+      <a href={'#' + ancoraDoBloco(b)} onClick={e => { if (abrirSecao(ancoraDoBloco(b))) e.preventDefault(); }}>{BLOCOS_DAS_CONFIGURACOES[b].titulo}</a>
+    </li>)}</ul>
+  </nav>;
+}
+
 const CAMPOS: Campo[] = ['nome', 'cnpj', 'oab_registro', 'cep', 'logradouro', 'numero', 'complemento', 'bairro', 'municipio', 'uf', 'telefone', 'email', 'site'];
 
 // Para a tela, os números saem formatados; ao salvar, voltam a ser só números.
@@ -84,6 +108,7 @@ function Instituicao() {
   const [buscando, setBuscando] = useState<'' | 'cnpj' | 'cep'>('');
   const arquivo = useRef<HTMLInputElement>(null);
   const campoNumero = useRef<HTMLInputElement>(null);
+  const blocos = blocosQueAparecem(ctx.escritorio?.modulos);
 
   const mudar = (c: Campo, v: string) => { setF(x => ({ ...x, [c]: v })); setErros(x => ({ ...x, [c]: undefined })); };
   const vazio = (c: Campo) => !f[c].trim();
@@ -137,7 +162,11 @@ function Instituicao() {
     if (!vazio('email') && !emailValido(f.email)) e.email = 'E-mail inválido.';
     setErros(e);
     const primeiro = CAMPOS.find(c => e[c]);
-    if (primeiro) document.getElementById('cfg-' + primeiro)?.focus();
+    if (primeiro) {
+      abrirSecao(ancoraDoBloco(BLOCO_DO_CAMPO[primeiro]));
+      // Espera o bloco aberto desenhar o campo.
+      setTimeout(() => document.getElementById('cfg-' + primeiro)?.focus(), 0);
+    }
     return !primeiro;
   }
 
@@ -182,9 +211,10 @@ function Instituicao() {
       <p className="lead">Os dados da instituição. O nome aparece nas telas do escritório, como a barra lateral, a aba do navegador e a mensagem de convite da equipe. A logomarca aparece na barra lateral. Os dois e os demais dados vão para os documentos.</p>
     </header>
 
+    <IndiceDasConfiguracoes blocos={blocos} />
+
     <form className="config campos" noValidate onSubmit={salvar}>
-      <section className="cartao form-grade" aria-labelledby="tInst">
-        <TituloSecao id="tInst">Instituição</TituloSecao>
+      <Recolhivel {...propsDoBloco('instituicao')} className="cartao form-grade">
         <div className="config-logo">
           <div className={'config-logo-previa' + (logo ? '' : ' vazia')}>
             {logo ? <img src={logo} alt={`Logomarca de ${f.nome || 'escritório'}`} /> : <span>{(f.nome.trim() || 'S').charAt(0)}</span>}
@@ -207,10 +237,9 @@ function Instituicao() {
             junto: <button type="button" className={estiloBotao()} onClick={preencherCNPJ} disabled={buscando === 'cnpj'}>{buscando === 'cnpj' ? 'Consultando…' : 'Preencher pelo CNPJ'}</button>
           })}
         </div>
-      </section>
+      </Recolhivel>
 
-      <section className="cartao form-grade" aria-labelledby="tEnd">
-        <TituloSecao id="tEnd">Endereço</TituloSecao>
+      <Recolhivel {...propsDoBloco('endereco')} className="cartao form-grade">
         <div className="grade-form">
           {campo('cep', 'CEP', { inputMode: 'numeric', onChange: e => mudarCEP(e.target.value), dica: buscando === 'cep' ? 'consultando…' : undefined, tam: { p: 6, m: 4, g: 3 } })}
           {campo('logradouro', 'Logradouro', { maxLength: TAMANHO_ESCRITORIO.logradouro, tam: { m: 8, g: 7 } })}
@@ -226,28 +255,21 @@ function Instituicao() {
             </select>
           </div>
         </div>
-      </section>
+      </Recolhivel>
 
-      <section className="cartao form-grade" aria-labelledby="tCont">
-        <TituloSecao id="tCont">Contato</TituloSecao>
+      <Recolhivel {...propsDoBloco('contato')} className="cartao form-grade">
         <div className="grade-form">
           {campo('telefone', 'Telefone', { inputMode: 'tel', autoComplete: 'tel', onChange: e => mudar('telefone', MASCARAS.telefone(e.target.value)), tam: { m: 6, g: 3 } })}
           {campo('email', 'E-mail', { type: 'email', autoComplete: 'email', maxLength: TAMANHO_ESCRITORIO.email, tam: { m: 6, g: 5 } })}
           {campo('site', 'Site', { inputMode: 'url', placeholder: 'www.escritorio.adv.br', maxLength: TAMANHO_ESCRITORIO.site, tam: { g: 4 } })}
         </div>
-      </section>
+      </Recolhivel>
 
       <div className="config-salvar">
         <button className={estiloBotao({ variante: 'principal' })} type="submit" disabled={ocupado}>{ocupado ? 'Salvando…' : 'Salvar'}</button>
       </div>
     </form>
 
-    <FaseDeAdaptacao />
-    <LigacaoGoogle />
-    {ctx.escritorio?.modulos?.processos && <CamposDoProcesso />}
-    {ctx.escritorio?.modulos?.processos && <PapeisEscritos />}
-    {ctx.escritorio?.modulos?.compromissos && <SalasDoEscritorio />}
-    {ctx.escritorio?.modulos?.contratos && <ObjetosDeContrato />}
-    {ctx.escritorio?.modulos?.tarefas && <FuncoesDosParticipantes />}
+    {blocos.map(b => { const Bloco = BLOCOS_AVULSOS[b]; return Bloco && <Bloco key={b} />; })}
   </div>;
 }
