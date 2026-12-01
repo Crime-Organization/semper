@@ -55,6 +55,16 @@ async function abrirPela(origem: string) {
   return { criar, roteador };
 }
 const salvar = () => userEvent.click(screen.getByRole('button', { name: 'Salvar demanda' }));
+/**
+ * Tira o contrato da tarefa e escolhe outro como a pessoa escolhe: digita o começo do número e clica na sugestão. Antes, o teste
+ * digitava o rótulo inteiro letra por letra (58 letras, cada uma redesenhando o cadastro): com o computador carregado, só isso
+ * passava dos 5 segundos que o teste tem (#449).
+ */
+async function escolherOutroContrato() {
+  await userEvent.click(screen.getByRole('button', { name: 'Tirar o contrato' }));
+  await userEvent.type(screen.getByRole('combobox', { name: 'Contrato' }), 'HE62');
+  await userEvent.click(await screen.findByRole('option', { name: 'HE62-0002-2026 · MARIA APARECIDA EXEMPLO · Ação de cobrança' }));
+}
 
 describe('Demanda nascida no cartão de uma tarefa (#376)', () => {
   it('dada uma tarefa com pessoas e contrato, quando a demanda é criada por ela, então nasce com essas pessoas e esse contrato, a tarefa fica nela e volta ao cartão da tarefa', async () => {
@@ -84,8 +94,7 @@ describe('Demanda nascida no cartão de uma tarefa (#376)', () => {
     vi.spyOn(SD, 'contratosListar').mockResolvedValue({ linhas: [outro], total: 1 });
     await abrirPela('tarefa=t1');
     // Quando
-    await userEvent.click(screen.getByRole('button', { name: 'Tirar o contrato' }));
-    await userEvent.type(screen.getByRole('combobox', { name: 'Contrato' }), 'HE62-0002-2026 · MARIA APARECIDA EXEMPLO · Ação de cobrança');
+    await escolherOutroContrato();
     // Então
     expect(await screen.findByText(CONTRATO_FORA_DA_TAREFA)).toBeInTheDocument();
   });
@@ -97,8 +106,7 @@ describe('Demanda nascida no cartão de uma tarefa (#376)', () => {
     vi.spyOn(SD, 'contratosListar').mockResolvedValue({ linhas: [outro], total: 1 });
     const ligar = vi.spyOn(SD, 'tarefaAtualizar').mockResolvedValue({ id: 't1', codigo: 'T1' });
     const { criar, roteador } = await abrirPela('tarefa=t1');
-    await userEvent.click(screen.getByRole('button', { name: 'Tirar o contrato' }));
-    await userEvent.type(screen.getByRole('combobox', { name: 'Contrato' }), 'HE62-0002-2026 · MARIA APARECIDA EXEMPLO · Ação de cobrança');
+    await escolherOutroContrato();
     await screen.findByText(CONTRATO_FORA_DA_TAREFA);
     // Quando
     await salvar();
