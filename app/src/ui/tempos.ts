@@ -50,3 +50,10 @@ export const CONFERIR_SESSAO_A_CADA = MINUTO;
  * É o mesmo tempo do banco (interval '1 minute' em supabase/migrations/20261119193326_aviso_ao_ser_incluido.sql).
  */
 export const AVISO_DESFEITO = MINUTO;
+
+/**
+ * Só para os testes de componente (#449): o tempo de um teste que monta um cenário inteiro digitando letra por letra (cada letra
+ * redesenha a tela no jsdom, uns 20 ms). Com o computador parado ele leva pouco mais de 1 segundo; com o computador muito
+ * carregado, passava dos 5 segundos que o Vitest dá a cada teste. Este é o prazo desses testes, com folga para a carga.
+ */
+export const PRAZO_DO_TESTE_QUE_DIGITA = 15 * SEGUNDO;

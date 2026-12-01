@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Padrão dos testes (Dado / Quando / Então): veja app/TESTES.md.
 // A página Modelos de checklist (#309): o modelo é montado com a mesma árvore do checklist do cartão, com grupos numerados.
+// Os testes que montam um modelo digitando letra por letra têm o prazo PRAZO_DO_TESTE_QUE_DIGITA (#449): com o computador carregado, passavam dos 5 segundos.
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -10,6 +11,7 @@ import { GRUPOS_DO_MODELO } from '../dados/limites';
 import { NAO_CABE_NO_GRUPO, NIVEIS_DEMAIS } from '../regras/gruposDaLista';
 import { Avisos } from '../ui/avisos';
 import { Janelas } from '../ui/janela';
+import { PRAZO_DO_TESTE_QUE_DIGITA } from '../ui/tempos';
 import ModelosDeLista from './ModelosDeLista';
 
 const { modelosListar, modeloCriar, modeloAtualizar, modeloExcluir } = vi.hoisted(() => ({
@@ -70,7 +72,7 @@ describe('Modelos de checklist com grupos (#309)', () => {
     await userEvent.click(within(editor).getByRole('button', { name: 'Salvar modelo' }));
     // Então
     expect(modeloCriar).toHaveBeenCalledWith('Divórcio', [{ texto: 'Documentos', filhos: [{ texto: 'Certidão de casamento' }] }, { texto: 'Pacto antenupcial' }]);
-  });
+  }, PRAZO_DO_TESTE_QUE_DIGITA);
 
   it('dado o modelo em edição, quando a pessoa desce o grupo 1 e exclui um grupo, então o editor renumera e o salvar leva a árvore nova', async () => {
     // Dado
@@ -135,7 +137,7 @@ describe('Modelos de checklist com grupos (#309)', () => {
     await userEvent.click(within(editor).getByRole('button', { name: 'Salvar modelo' }));
     // Então
     expect(modeloCriar).toHaveBeenCalledWith('Inventário', [{ texto: 'Certidão de óbito' }]);
-  });
+  }, PRAZO_DO_TESTE_QUE_DIGITA);
 
   it('dado o modelo em edição, quando a pessoa cola no grupo 2.1 uma lista numerada de 2 níveis e escolhe usar os números, então nada entra e o aviso diz por quê', async () => {
     // Dado
