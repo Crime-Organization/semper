@@ -111,6 +111,10 @@ export interface Pessoa {
   nascimento: string | null;
   nascimento_municipio: string | null;
   nascimento_uf: string | null;
+  /** Capacidade civil escolhida no cadastro (regras/capacidade.ts); a menoridade sai da data de nascimento. */
+  capacidade: string | null;
+  /** Menor de 16 a 18 anos emancipado. */
+  emancipado: boolean;
   natureza: string | null;
   tipo_entidade: string | null;
   nome_fantasia: string | null;
@@ -201,6 +205,8 @@ export interface Vinculo {
 
 /** Quem representa uma pessoa jurídica (vínculo "Representante legal de"), com o cadastro completo e a função escrita no vínculo. */
 export interface RepresentanteVinculado { pj_id: string; pessoa: Pessoa; funcao: string | null }
+/** Quem acompanha uma pessoa física incapaz (representante, assistente, curador, apoiador): o cadastro completo e o nome do vínculo (#444). */
+export interface AcompanhanteVinculado { pessoa_id: string; pessoa: Pessoa; tipo: string }
 
 /** Código fixo das colunas que marcam um ponto do fluxo (regras/quadro.ts). */
 export type MarcoColuna = 'assinado' | 'inicio' | 'concluido' | 'contrato_fechado' | 'aguardando_assinatura';
@@ -681,6 +687,8 @@ export interface DadosVinculos {
   vinculoApagar(id: string): Promise<void>;
   /** Representantes vinculados das pessoas jurídicas indicadas (para a qualificação delas). */
   representantesVinculados(pjIds: string[]): Promise<RepresentanteVinculado[]>;
+  /** Quem acompanha as pessoas físicas indicadas (vínculos de representante, assistente, curador e apoiador), para a qualificação delas. */
+  acompanhantesVinculados(pessoaIds: string[]): Promise<AcompanhanteVinculado[]>;
 }
 
 /** Contratos. Na ordem "nome", a lista vai pelo nome do cliente. */

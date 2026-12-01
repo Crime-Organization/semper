@@ -1,0 +1,5 @@
+{
+  "titulo": "Capacidade civil no cadastro da pessoa",
+  "texto": "O cadastro da pessoa física tem o campo \"Capacidade civil\". O menor de 16 anos e o de 16 a 18 anos são marcados sozinhos pela data de nascimento (o de 16 a 18 anos pode ser marcado como emancipado). Quem acompanha o incapaz (representante, assistente, curador ou apoiadores) é vinculado no cartão, e a qualificação do incapaz sai com a qualificação dele, como em \"neste ato representado por…\".",
+  "ondeAchar": "Pessoas: no cadastro, na etapa Pessoa física; no cartão, nas seções Dados do cadastro, Qualificação e Vínculos."
+}

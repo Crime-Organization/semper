@@ -15,6 +15,8 @@ export interface CamposCadastro {
   nome: string; cnpjBusca: string; natureza: string;
   genero: string; nac: '' | 'brasileira' | 'outra'; nacOutra: string; profissao: string; ec: string; cpf: string;
   rg: string; rgExp: string; mae: string; pai: string; nasc: string; nascMun: string; nascUf: string;
+  /** Capacidade civil (regras/capacidade.ts) e emancipado ('sim' ou vazio). */
+  cap: string; emanc: string;
   entidade: string; fantasia: string; porte: string; cnpj: string; abertura: string; representantes: string;
   cep: string; logradouro: string; numero: string; complemento: string; bairro: string; municipio: string; uf: string;
   telefones: Linha[]; emails: Linha[]; resp: string[]; lgpdBase: string; lgpdData: string;

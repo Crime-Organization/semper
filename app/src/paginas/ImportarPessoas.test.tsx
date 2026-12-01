@@ -37,7 +37,7 @@ vi.mock('../ui/util', async original => ({ ...await original<typeof import('../u
 /** Um cadastro que já está no SEMPER (fictício), com o que o caso mudar. */
 const pessoa = (dados: Partial<Pessoa>): Pessoa => ({
   id: 'p-1', codigo: 'P-0001', tipo: 'pf', nome: '', genero: null, nacionalidade: null, profissao: null, estado_civil: null, rg: null,
-  rg_expedicao: null, nome_mae: null, nome_pai: null, nascimento: null, nascimento_municipio: null, nascimento_uf: null, natureza: null,
+  rg_expedicao: null, nome_mae: null, nome_pai: null, nascimento: null, nascimento_municipio: null, nascimento_uf: null, capacidade: null, emancipado: false, natureza: null,
   tipo_entidade: null, nome_fantasia: null, porte: null, abertura: null, representantes: null, documento: null, cep: null, logradouro: null,
   numero: null, complemento: null, bairro: null, municipio: null, uf: null, telefones: [], emails: [], lgpd_base: 'contrato',
   lgpd_consentimento: null, etapa_id: null, etapa_ordem: null, arquivado_em: null, arquivado_por: null, criado_por: 'u-mauro',

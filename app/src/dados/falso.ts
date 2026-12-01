@@ -33,6 +33,7 @@ import { chegouAoAssinado, cruzaOutroPeriodo, GERA_PARCELAS, numerarParcelas, pa
 import { datasDoPainel, ITENS_POR_LISTA, SEM_FASE, ULTIMOS_ANDAMENTOS } from '../regras/painelProcessos';
 import { periodoDosGraficos } from '../regras/graficosDeProcessos';
 import { daPessoa } from '../regras/filtroDoPainel';
+import { TIPOS_DE_ACOMPANHANTE } from '../regras/capacidade';
 import { cnpjComLetrasNaBusca, faltaDataDoConsentimento, limparDocumento, telefoneNormal, TIPO_REPRESENTANTE } from '../regras/pessoa';
 import { completarVazios, juntarObservacoes } from '../regras/importacao';
 import { limparObjetos, mesmoObjeto, numeroContrato, OBJETO_A_DEFINIR, objetosDefinidos, papeisNoContrato, siglaAdvogado, textoDosParticipantes, alteraOContrato, contratosEmQueEsta, veOContrato } from '../regras/contrato';
@@ -406,7 +407,7 @@ function semente(): Banco {
   const dia = (n: number) => new Date(Date.now() - n * DIA).toISOString();
   const p = (dados: Partial<Pessoa>) => pessoas.push(Object.assign({
     id: novoId(), codigo: codigo(), tipo: 'pf', nome: '', genero: null, nacionalidade: null, profissao: null, estado_civil: null, rg: null, rg_expedicao: null,
-    nome_mae: null, nome_pai: null, nascimento: null, nascimento_municipio: null, nascimento_uf: null, natureza: null, tipo_entidade: null,
+    nome_mae: null, nome_pai: null, nascimento: null, nascimento_municipio: null, nascimento_uf: null, capacidade: null, emancipado: false, natureza: null, tipo_entidade: null,
     nome_fantasia: null, porte: null, abertura: null, representantes: null, documento: null, cep: null, logradouro: null, numero: null,
     complemento: null, bairro: null, municipio: null, uf: null, telefones: [], emails: [], lgpd_base: 'contrato', lgpd_consentimento: null,
     importacao_id: null, referencia: null, observacoes: null, pendencias: [],
@@ -437,6 +438,7 @@ function semente(): Banco {
 
 const TIPOS_VINCULO: [string, string][] = [['Cônjuge', 'Cônjuge'], ['Companheiro(a)', 'Companheiro(a)'], ['Pai/mãe de', 'Filho(a) de'],
   ['Irmão(ã) de', 'Irmão(ã) de'], ['Sócio(a) de', 'Tem como sócio(a)'], ['Representante legal de', 'Representado(a) por'],
+  ['Assistente de', 'Assistido(a) por'], ['Curador(a) de', 'Curatelado(a) por'], ['Apoiador(a) de', 'Apoiado(a) por'],
   ['Procurador(a) de', 'Tem como procurador(a)'], ['Funcionário(a) de', 'Empregador(a) de'], ['Contador(a) de', 'Tem como contador(a)'],
   ['Indicou', 'Indicado(a) por'], ['Outro', 'Outro']];
 let bd: Banco;
@@ -915,7 +917,7 @@ const lista = (p: Pessoa): PessoaLista => ({
 /** Pessoa nova com os padrões do banco, mais o que veio no cadastro. */
 const novaPessoa = (dados: DadosPessoa, extra: Partial<Pessoa> = {}) => Object.assign({ id: novoId(), codigo: codigo(), criado_por: eu, criado_em: agora(),
   atualizado_em: agora(), arquivado_em: null, etapa_id: null, etapa_ordem: null, telefones: [], emails: [], importacao_id: null, referencia: null,
-  observacoes: null, pendencias: [] }, dados, extra) as unknown as Pessoa;
+  observacoes: null, pendencias: [], capacidade: null, emancipado: false }, dados, extra) as unknown as Pessoa;
 /** Altera um cadastro como o banco: o histórico guarda só o que mudou (menos a ordem no quadro e quem arquivou) e o registro de ações, a alteração. */
 function alterarPessoa(p: Pessoa, dados: DadosPessoa) {
   const alt: Historico['alteracoes'] = {};
@@ -3965,6 +3967,12 @@ export const SD: Dados = {
     const tipos = new Set(bd.tiposVinculo!.filter(t => t.nome === TIPO_REPRESENTANTE).map(t => t.id));
     return espera(bd.vinculos!.filter(v => tipos.has(v.tipo_id) && ids.includes(v.pessoa_para))
       .flatMap(v => { const pessoa = bd.pessoas.find(p => p.id === v.pessoa_de); return pessoa ? [{ pj_id: v.pessoa_para, pessoa, funcao: v.descricao }] : []; }));
+  },
+
+  acompanhantesVinculados: ids => {
+    const nomes = new Map(bd.tiposVinculo!.filter(t => TIPOS_DE_ACOMPANHANTE.includes(t.nome)).map(t => [t.id, t.nome]));
+    return espera(bd.vinculos!.filter(v => nomes.has(v.tipo_id) && ids.includes(v.pessoa_para))
+      .flatMap(v => { const pessoa = bd.pessoas.find(p => p.id === v.pessoa_de); return pessoa ? [{ pessoa_id: v.pessoa_para, pessoa, tipo: nomes.get(v.tipo_id)! }] : []; }));
   },
 
   // ---------- contratos ----------

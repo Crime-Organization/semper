@@ -5,7 +5,7 @@ import { MSG_SEM_DATA_DO_CONSENTIMENTO } from './pessoa';
 
 const vazio: CamposCadastro = {
   tipo: '', nome: '', cnpjBusca: '', natureza: '', genero: '', nac: '', nacOutra: '', profissao: '', ec: '', cpf: '',
-  rg: '', rgExp: '', mae: '', pai: '', nasc: '', nascMun: '', nascUf: '', entidade: '', fantasia: '', porte: '', cnpj: '',
+  rg: '', rgExp: '', mae: '', pai: '', nasc: '', nascMun: '', nascUf: '', cap: '', emanc: '', entidade: '', fantasia: '', porte: '', cnpj: '',
   abertura: '', representantes: '', cep: '', logradouro: '', numero: '', complemento: '', bairro: '', municipio: '', uf: '',
   telefones: [], emails: [], resp: [], lgpdBase: 'contrato', lgpdData: ''
 };

@@ -1,6 +1,7 @@
 // Regras de cadastro de pessoas: listas do formulário, formatos, validação e qualificação.
 // Não depende do banco: serve ao formulário, ao cartão e às listagens.
 import type { DadosPessoa, TipoPessoa } from '../dados/tipos';
+import { acompanhantesQueValem, CAPACIDADES, capacidadeEfetiva, ehCapacidade, ligacaoDoAcompanhamento, type Capacidade } from './capacidade';
 import { normal } from './texto';
 
 export const TIPOS: Record<TipoPessoa, string> = { pf: 'Pessoa física', pj: 'Pessoa jurídica', contato: 'Somente contato' };
@@ -99,7 +100,7 @@ export const CAMPOS: Record<string, string> = {
   logradouro: 'Logradouro', numero: 'Número', complemento: 'Complemento', bairro: 'Bairro', municipio: 'Município',
   uf: 'UF', telefones: 'Telefones', emails: 'E-mails', lgpd_base: 'Base legal (LGPD)',
   lgpd_consentimento: 'Data do consentimento', etapa: 'Etapa do atendimento', arquivado_em: 'Arquivamento', vinculo: 'Vínculo',
-  observacoes: 'Observações', pendencias: 'Pendências', referencia: 'Referência', cadastrado_em: 'Data de cadastro'
+  capacidade: 'Capacidade civil', emancipado: 'Emancipado(a)', observacoes: 'Observações', pendencias: 'Pendências', referencia: 'Referência', cadastrado_em: 'Data de cadastro'
 };
 
 // ---------- formatos ----------
@@ -360,7 +361,9 @@ function contatos(p: Qualificavel) {
 
 /** Representante vinculado à pessoa jurídica (vínculo "Representante legal de"), com a função escrita no vínculo. */
 export interface Representante { pessoa: Qualificavel; funcao?: string | null }
-export const TIPO_REPRESENTANTE = 'Representante legal de';
+export { TIPO_REPRESENTANTE } from './capacidade';
+/** Quem acompanha a pessoa física incapaz (representante, assistente, curador, apoiador), pelo nome do vínculo. */
+export interface Acompanhante { pessoa: Qualificavel; tipo: string }
 
 // Fim da qualificação da pessoa jurídica: "neste ato representada por sua sócia administradora, FULANA, brasileira, …".
 // Com representante vinculado, entra a qualificação dele (sem os contatos); sem vínculo, só os nomes do cadastro.
@@ -376,11 +379,22 @@ function representacao(p: Qualificavel, individual: boolean, vinculados: Represe
   return `neste ato ${individual ? flexionar('representado(a)', p.genero) : 'representada'} por ${quem}`;
 }
 
+// Fim da qualificação da pessoa física incapaz: "neste ato representado por MARIA…, brasileira, …" (#444).
+function acompanhamento(p: Qualificavel, capacidade: Capacidade | null, acompanhantes: Acompanhante[]) {
+  const quem = acompanhantesQueValem(capacidade, acompanhantes)
+    .map(({ pessoa }) => ({ genero: pessoa.genero, texto: qualificacao(pessoa, { paraRepresentar: true }) }));
+  return ligacaoDoAcompanhamento(capacidade, p.genero, quem);
+}
+
 interface OpcoesQualificacao {
   /** Representantes vinculados (pessoas cadastradas); sem eles, vale o campo de representantes. */
   representantes?: Representante[];
   /** Qualificação de quem representa outra pessoa: sem contatos e sem a própria representação. */
   paraRepresentar?: boolean;
+  /** Pessoa física: quem a acompanha (vínculos de representante, assistente, curador ou apoiador). */
+  acompanhantes?: Acompanhante[];
+  /** O dia (aaaa-mm-dd) em que se conta a idade; sem ele, hoje. */
+  dia?: string;
 }
 
 // Qualificação no modelo das peças do escritório (o mesmo da planilha do site), gerada a partir do cadastro.
@@ -391,7 +405,10 @@ export function qualificacao(p: Qualificavel | null | undefined, opcoes: OpcoesQ
   const partes = [espacos(p.nome).toUpperCase()];
   const end = endereco(p);
   const individual = p.tipo === 'pj' && ehIndividual(p.tipo_entidade);
+  const capacidade = capacidadeEfetiva(p, opcoes.dia);
   if (p.tipo === 'pf') {
+    const menor = capacidade && CAPACIDADES[capacidade].naQualificacao;
+    if (menor) partes.push(menor);
     if (nacionalidade(p)) partes.push(nacionalidade(p));
     if (p.profissao) partes.push(minusculas(p.profissao));
     if (p.estado_civil && ESTADO_CIVIL[p.estado_civil]) partes.push(ESTADO_CIVIL[p.estado_civil][2]);
@@ -417,7 +434,8 @@ export function qualificacao(p: Qualificavel | null | undefined, opcoes: OpcoesQ
   // Campo digitado com vírgula no fim ("Rua X,") não vira ",,".
   let texto = partes.join(', ').replace(/\s+,/g, ',').replace(/,(\s*,)+/g, ',');
   if (p.tipo === 'pf' || individual) texto = flexionar(texto, p.genero);
-  const rep = p.tipo === 'pj' && !opcoes.paraRepresentar ? representacao(p, individual, opcoes.representantes || []) : '';
+  const rep = opcoes.paraRepresentar ? '' : p.tipo === 'pj' ? representacao(p, individual, opcoes.representantes || [])
+    : acompanhamento(p, capacidade, opcoes.acompanhantes || []);
   return rep ? `${texto}, ${rep}` : texto;
 }
 
@@ -477,7 +495,7 @@ export const naturezaDaEntidade = (tipoEntidade: Texto) => NATUREZA_DA_ENTIDADE.
 /** Campos do cadastro que podem ficar vazios (null). */
 type CampoAnulavel = { [K in keyof DadosPessoa]-?: null extends DadosPessoa[K] ? K : never }[keyof DadosPessoa];
 const CAMPOS_PF: CampoAnulavel[] = ['genero', 'nacionalidade', 'profissao', 'estado_civil', 'rg', 'rg_expedicao', 'nome_mae', 'nome_pai',
-  'nascimento', 'nascimento_municipio', 'nascimento_uf'];
+  'nascimento', 'nascimento_municipio', 'nascimento_uf', 'capacidade'];
 const CAMPOS_PJ: CampoAnulavel[] = ['natureza', 'tipo_entidade', 'nome_fantasia', 'porte', 'abertura', 'representantes'];
 const CAMPOS_ENDERECO: CampoAnulavel[] = ['cep', 'logradouro', 'numero', 'complemento', 'bairro', 'municipio', 'uf'];
 /**
@@ -581,6 +599,8 @@ const LEGIVEL: Record<string, (s: string, v: unknown) => string> = {
   cep: fmtCEP,
   telefones: (s, v) => Array.isArray(v) ? v.map(fmtTelefone).join(', ') : s,
   arquivado_em: () => 'Arquivado',
+  capacidade: s => ehCapacidade(s) ? CAPACIDADES[s].rotulo : s,
+  emancipado: s => s === 'true' ? 'Sim' : 'Não',
   rg_expedicao: fmtData, nascimento: fmtData, abertura: fmtData, lgpd_consentimento: fmtData
 };
 

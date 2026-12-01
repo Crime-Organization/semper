@@ -4,8 +4,9 @@
 import type { ComponentType } from 'react';
 import { TAMANHO_PESSOA } from '../../dados/limites';
 import { AO_ENTRAR, DOCUMENTO_INVALIDO, VALIDACAO, type AoEntrar, type CamposCadastro, type Etapa, type ResultadoEtapa } from '../../regras/cadastro';
-import { BASE_DO_CONSENTIMENTO, cnpjValido, cpfValido, dig, ehIndividual, ENTIDADES, ESTADO_CIVIL, LGPD, limparDocumento, NATUREZAS, PORTES } from '../../regras/pessoa';
-import { Campo, CampoDeVarios, Escolhas, estiloBotao, SecaoDoFormulario } from '../../ui/base';
+import { BASE_DO_CONSENTIMENTO, lerData, cnpjValido, cpfValido, dig, ehIndividual, ENTIDADES, ESTADO_CIVIL, LGPD, limparDocumento, NATUREZAS, PORTES } from '../../regras/pessoa';
+import { Campo, CampoDeVarios, Escolhas, estiloBotao, Nota, SecaoDoFormulario } from '../../ui/base';
+import { CAPACIDADES, capacidadeEfetiva, menoridadePelaData, type Papel } from '../../regras/capacidade';
 import { Botao } from '../../ui/Botoes';
 import { EscolhaDaEquipe } from '../../ui/EscolhaDaEquipe';
 import { SEGUNDO } from '../../ui/tempos';
@@ -82,8 +83,39 @@ function EtapaPessoaFisica() {
       <Campo rotulo="Município de nascimento" para="nascMun">{texto('nascMun', { maximo: TAMANHO_PESSOA.municipio })}</Campo>
       <Campo rotulo="UF de nascimento" para="nascUf">{ufs('nascUf')}</Campo>
     </div>
+    <CapacidadeCivil />
   </SecaoDoFormulario>;
 }
+
+/** A capacidade civil (#444): a menoridade sai da data de nascimento; o resto, quem cadastra escolhe. */
+function CapacidadeCivil() {
+  const { c, mudar } = useFormulario();
+  const nascimento = dataSemErro(c.nasc);
+  const pelaData = menoridadePelaData(nascimento);
+  const efetiva = capacidadeEfetiva({ tipo: 'pf', nascimento, capacidade: c.cap || null, emancipado: c.emanc === 'sim' });
+  const papel = efetiva && CAPACIDADES[efetiva].papel;
+  return <>
+    <Campo rotulo="Capacidade civil" para="cap"
+      dica={pelaData ? `Pela data de nascimento: ${CAPACIDADES[pelaData].rotulo.toLowerCase()} (${CAPACIDADES[pelaData].regime.toLowerCase()}).` : undefined}>
+      <select id="cap" value={c.cap} onChange={e => mudar({ cap: e.target.value })}>
+        <option value="">Não informada</option>
+        {Object.entries(CAPACIDADES).map(([k, s]) => <option key={k} value={k}>{s.rotulo}</option>)}
+      </select>
+    </Campo>
+    {(pelaData === 'menor_16_18' || c.cap === 'menor_16_18') && <Escolhas rotulo="Emancipação">
+      <label><input type="checkbox" checked={c.emanc === 'sim'} onChange={e => mudar({ emanc: e.target.checked ? 'sim' : '' })} />Emancipado(a)</label>
+    </Escolhas>}
+    {papel && <Nota>{`Depois de salvar, vincule no cartão da pessoa ${QUEM_VINCULAR[papel]}: a qualificação dela sai com a qualificação ${papel === 'apoiador' ? 'deles' : 'dele'}.`}</Nota>}
+  </>;
+}
+/** A data digitada, ou null enquanto está pela metade ou não existe (a etapa avisa do erro ao seguir). */
+function dataSemErro(texto: string) {
+  try { return lerData(texto); } catch { return null; }
+}
+const QUEM_VINCULAR: Record<Papel, string> = {
+  representante: 'o representante (vínculo "Representante legal de")', assistente: 'o assistente (vínculo "Assistente de")',
+  curador: 'o curador (vínculo "Curador(a) de")', apoiador: 'os apoiadores (vínculo "Apoiador(a) de")'
+};
 
 function EtapaEntidade() {
   const { c, radios, nivel } = useFormulario();

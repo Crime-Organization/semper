@@ -7,7 +7,7 @@ import { POR_COLUNA, POR_PAGINA } from '../dados/limites';
 import { AJUDA } from '../regras/ajuda';
 import { MARCA_SEM_DATA, ROTULO_SEM_DATA } from '../regras/consentimentoSemData';
 import { csvContatosGoogle } from '../regras/contatosGoogle';
-import { DICA_DO_CODIGO, fmtDocumento, fmtTelefone, TIPOS, type Representante } from '../regras/pessoa';
+import { DICA_DO_CODIGO, fmtDocumento, fmtTelefone, TIPOS, type Acompanhante, type Representante } from '../regras/pessoa';
 import { LinhaQueAbre, NomeDaLinha } from '../ui/abrirItem';
 import { Avatares } from '../ui/Avatar';
 import { avisar, falha, feito, registrarDesfazer, useMudancas } from '../ui/avisos';
@@ -170,13 +170,16 @@ export default function Pessoas() {
       if (!pessoas.length) { avisar('Nenhuma pessoa para exportar com esses filtros.', 'erro'); return; }
       // Na qualificação das pessoas jurídicas entra quem as representa (vínculo "Representante legal de").
       const representantes: Record<string, Representante[]> = {};
+      const acompanhantes: Record<string, Acompanhante[]> = {};
       if (escolha === 'com') {
         for (const r of await SD.representantesVinculados(pessoas.filter(p => p.tipo === 'pj').map(p => p.id))) (representantes[r.pj_id] ||= []).push(r);
+        // Na da pessoa física incapaz, quem a acompanha (#444).
+        for (const a of await SD.acompanhantesVinculados(pessoas.filter(p => p.tipo === 'pf').map(p => p.id))) (acompanhantes[a.pessoa_id] ||= []).push(a);
       }
       // A exportação entra no registro de ações (LGPD) antes de o arquivo sair; se não registrar, não exporta.
       await SD.exportacaoRegistrar('pessoas', `Google Contatos, ${escolha === 'com' ? 'com' : 'sem'} qualificação`, pessoas.length);
       const hoje = new Date().toLocaleDateString('sv-SE');
-      baixarArquivo(`contatos-google-${escolha}-qualificacao-${hoje}.csv`, csvContatosGoogle(pessoas, { comQualificacao: escolha === 'com', representantes }));
+      baixarArquivo(`contatos-google-${escolha}-qualificacao-${hoje}.csv`, csvContatosGoogle(pessoas, { comQualificacao: escolha === 'com', representantes, acompanhantes }));
       avisar(`${plural(pessoas.length, 'contato exportado', 'contatos exportados')}.`, 'ok');
     } catch (e) { falha(e); }
   }

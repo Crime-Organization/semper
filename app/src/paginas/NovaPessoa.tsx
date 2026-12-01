@@ -64,7 +64,7 @@ export default function NovaPessoa({ edicao }: { edicao?: EdicaoNoCartao } = {})
   // O estado vive também num ref: as consultas e janelas (assíncronas) sempre leem o valor mais novo.
   const [c, setC] = useState<Campos>(() => ({
     tipo: '', nome: '', cnpjBusca: '', natureza: '', genero: '', nac: '', nacOutra: '', profissao: '', ec: '', cpf: '',
-    rg: '', rgExp: '', mae: '', pai: '', nasc: '', nascMun: '', nascUf: '', entidade: '', fantasia: '', porte: '', cnpj: '',
+    rg: '', rgExp: '', mae: '', pai: '', nasc: '', nascMun: '', nascUf: '', cap: '', emanc: '', entidade: '', fantasia: '', porte: '', cnpj: '',
     abertura: '', representantes: '', cep: '', logradouro: '', numero: '', complemento: '', bairro: '', municipio: '', uf: '',
     telefones: [], emails: [], resp: membros.some(m => m.id === ctx.perfil.id) ? [ctx.perfil.id] : [], lgpdBase: 'contrato', lgpdData: ''
   }));
@@ -268,6 +268,7 @@ export default function NovaPessoa({ edicao }: { edicao?: EdicaoNoCartao } = {})
     }
     poe('profissao', p.profissao); poe('ec', p.estado_civil); poe('rg', p.rg); poe('rgExp', fmtData(p.rg_expedicao));
     poe('mae', p.nome_mae); poe('pai', p.nome_pai); poe('nasc', fmtData(p.nascimento)); poe('nascMun', p.nascimento_municipio); poe('nascUf', p.nascimento_uf);
+    poe('cap', p.capacidade); if (p.emancipado && (!soVazios || !a.emanc)) n.emanc = 'sim';
     poe('fantasia', p.nome_fantasia); poe('porte', p.porte); poe('abertura', fmtData(p.abertura)); poe('representantes', p.representantes);
     if (p.tipo_entidade && p.natureza) n.entidade = soVazios && a.entidade ? a.entidade : p.tipo_entidade;
     poe('cep', fmtCEP(p.cep)); poe('logradouro', p.logradouro); poe('numero', p.numero); poe('complemento', p.complemento);
@@ -317,7 +318,7 @@ export default function NovaPessoa({ edicao }: { edicao?: EdicaoNoCartao } = {})
     const a = cRef.current, t = a.tipo as TipoPessoa;
     const v = (s: string) => s.trim() || null, maius = (s: string) => s.trim().toUpperCase() || null;
     const d: DadosPessoa = { tipo: t, nome: maiusculas(a.nome) };
-    const pf = { genero: null, nacionalidade: null, profissao: null, estado_civil: null, rg: null, rg_expedicao: null, nome_mae: null, nome_pai: null, nascimento: null, nascimento_municipio: null, nascimento_uf: null };
+    const pf = { genero: null, nacionalidade: null, profissao: null, estado_civil: null, rg: null, rg_expedicao: null, nome_mae: null, nome_pai: null, nascimento: null, nascimento_municipio: null, nascimento_uf: null, capacidade: null, emancipado: false };
     const pj = { natureza: null, tipo_entidade: null, nome_fantasia: null, porte: null, abertura: null, representantes: null };
     if (t === 'pf') {
       Object.assign(d, pj, {
@@ -325,7 +326,8 @@ export default function NovaPessoa({ edicao }: { edicao?: EdicaoNoCartao } = {})
         nacionalidade: a.nac === 'brasileira' ? 'brasileira' : a.nac === 'outra' ? v(a.nacOutra) : null,
         profissao: v(a.profissao), estado_civil: a.ec || null, rg: v(a.rg), rg_expedicao: lerData(a.rgExp),
         nome_mae: maius(a.mae), nome_pai: maius(a.pai), nascimento: lerData(a.nasc),
-        nascimento_municipio: v(a.nascMun), nascimento_uf: v(a.nascUf), documento: dig(a.cpf) || null
+        nascimento_municipio: v(a.nascMun), nascimento_uf: v(a.nascUf), documento: dig(a.cpf) || null,
+        capacidade: a.cap || null, emancipado: a.emanc === 'sim'
       });
     } else if (t === 'pj') {
       const nat = a.natureza || null;

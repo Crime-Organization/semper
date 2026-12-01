@@ -2,7 +2,7 @@
 // Nome, telefones, e-mails, aniversário e, se pedido, a qualificação na descrição.
 import type { Pessoa } from '../dados/tipos';
 import { escreverCSV } from './csv';
-import { celularCompleto, qualificacao, type Representante } from './pessoa';
+import { celularCompleto, qualificacao, type Acompanhante, type Representante } from './pessoa';
 
 // Colunas na ordem em que o Google exporta. Telefones e e-mails ganham colunas (Phone 4, 5…) quando alguém tem mais de 3.
 const ANTES = ['First Name', 'Middle Name', 'Last Name', 'Phonetic First Name', 'Phonetic Middle Name', 'Phonetic Last Name',
@@ -37,8 +37,10 @@ const COLUNA_DE_TELEFONE = /^Phone \d+ - Value$/;
 const TELEFONE_COM_MAIS = /^\+\d[\d\s()-]*$/;
 const telefoneIsento = (coluna: string, valor: string) => COLUNA_DE_TELEFONE.test(coluna) && TELEFONE_COM_MAIS.test(valor);
 
-/** representantes: por id da pessoa jurídica, quem a representa (entra na qualificação dela). */
-export function csvContatosGoogle(pessoas: Pessoa[], { comQualificacao, representantes = {} }: { comQualificacao: boolean; representantes?: Record<string, Representante[]> }) {
+/** representantes: por id da pessoa jurídica, quem a representa; acompanhantes: por id da pessoa física, quem a acompanha
+ *  (representante, assistente, curador, apoiadores). Os dois entram na qualificação. */
+export function csvContatosGoogle(pessoas: Pessoa[], { comQualificacao, representantes = {}, acompanhantes = {} }:
+  { comQualificacao: boolean; representantes?: Record<string, Representante[]>; acompanhantes?: Record<string, Acompanhante[]> }) {
   const contatos = pessoas.map(p => ({
     p,
     telefones: [...new Set((p.telefones || []).map(telefoneGoogle).filter(Boolean))],
@@ -48,7 +50,7 @@ export function csvContatosGoogle(pessoas: Pessoa[], { comQualificacao, represen
   const linhas = contatos.map(({ p, telefones, emails }) => {
     const v: Record<string, string> = {
       'First Name': p.nome, Birthday: aniversario(p), Labels: '* myContacts',
-      Notes: comQualificacao ? qualificacao(p, { representantes: representantes[p.id] }) : ''
+      Notes: comQualificacao ? qualificacao(p, { representantes: representantes[p.id], acompanhantes: acompanhantes[p.id] }) : ''
     };
     telefones.forEach((t, i) => { v[`Phone ${i + 1} - Label`] = celular(t) ? 'Mobile' : ''; v[`Phone ${i + 1} - Value`] = t; });
     emails.forEach((e, i) => { v[`E-mail ${i + 1} - Value`] = e; });

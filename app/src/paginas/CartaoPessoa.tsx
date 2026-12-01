@@ -17,7 +17,8 @@ import { PAPEIS_NO_CONTRATO, SEM_SITUACAO } from '../regras/contrato';
 import { PENDENCIAS } from '../regras/importacao';
 import { situacaoDoItem } from '../regras/quadro';
 import { emCaixaAlta } from '../regras/texto';
-import { CAMPOS, DICA_DO_CODIGO, qualificacao, TIPO_REPRESENTANTE, TIPOS, valorLegivel, type Representante } from '../regras/pessoa';
+import { CAMPOS, DICA_DO_CODIGO, qualificacao, TIPO_REPRESENTANTE, TIPOS, valorLegivel, type Acompanhante, type Representante } from '../regras/pessoa';
+import { acompanhantesQueValem, CAPACIDADES, capacidadeEfetiva, faltaAcompanhante, TIPOS_DE_ACOMPANHANTE } from '../regras/capacidade';
 import { Avatar } from '../ui/Avatar';
 import { SecaoComentarios } from '../ui/Comentarios';
 import { avisar, falha, feito, sinalizarMudanca, useMudancas } from '../ui/avisos';
@@ -88,6 +89,16 @@ export function CartaoPessoa({ id, quadro, aoMudar, aoFechar, aoAbrirPessoa }: P
     SD.representantesVinculados([id]).then(r => { if (vivo) setRepresentantes(r); }).catch(() => { if (vivo) setRepresentantes([]); });
     return () => { vivo = false; };
   }, [vinculos, ehPJ, id]);
+  // Pessoa física: quem a acompanha (representante, assistente, curador, apoiadores) entra no fim da qualificação (#444).
+  const [acompanhantes, setAcompanhantes] = useState<Acompanhante[]>([]);
+  const ehPF = p?.tipo === 'pf';
+  useEffect(() => {
+    const deles = ehPF && Array.isArray(vinculos) ? vinculos.filter(v => TIPOS_DE_ACOMPANHANTE.includes(v.tipo.nome) && v.pessoa_para === id) : [];
+    if (!deles.length) { setAcompanhantes([]); return; }
+    let vivo = true;
+    SD.acompanhantesVinculados([id]).then(r => { if (vivo) setAcompanhantes(r); }).catch(() => { if (vivo) setAcompanhantes([]); });
+    return () => { vivo = false; };
+  }, [vinculos, ehPF, id]);
   // Os contratos ligados à pessoa (como cliente, participante, indicadora ou, se for da equipe, responsável) carregam com
   // ela, para a quantidade aparecer mesmo com a seção fechada. Só no escritório com o módulo Contratos ligado.
   const comContratos = !!ctx.escritorio?.modulos?.contratos;
@@ -137,7 +148,9 @@ export function CartaoPessoa({ id, quadro, aoMudar, aoFechar, aoAbrirPessoa }: P
 
   const V = (campo: string, v: unknown = (p as unknown as Record<string, unknown>)[campo]) =>
     v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length) ? '' : valorLegivel(campo, v);
-  const textoQual = qualificacao(p, { representantes });
+  const textoQual = qualificacao(p, { representantes, acompanhantes });
+  const capacidade = capacidadeEfetiva(p);
+  const faltaQuemAcompanha = faltaAcompanhante(capacidade, acompanhantesQueValem(capacidade, acompanhantes).length);
   const podeExcluir = !!p.arquivado_em && (p.criado_por === eu || ctx.ehAdmin);
   // Da equipe, com convite, ou para convidar (#327): o convite é o da tela Equipe, que abre já com a pessoa escolhida.
   const naEquipe = NO_CARTAO[lugarNaEquipe(p, ctx.equipe, acessos.usuarios, acessos.convites)];
@@ -150,6 +163,7 @@ export function CartaoPessoa({ id, quadro, aoMudar, aoFechar, aoAbrirPessoa }: P
   const dadosDoCadastro = [
       { titulo: 'Identificação', linhas: [['Nome', p.nome], [p.tipo === 'pj' ? 'CNPJ' : 'CPF', V('documento')], ['Gênero', V('genero')], ['Nacionalidade', p.nacionalidade], ['Profissão', p.profissao], ['Estado civil', V('estado_civil')], ['RG', p.rg], ['Expedição do RG', V('rg_expedicao')]] as [string, ReactNode][] },
       { titulo: 'Filiação e nascimento', linhas: [['Mãe', p.nome_mae], ['Pai', p.nome_pai], ['Nascimento', V('nascimento')], ['Naturalidade', local(p.nascimento_municipio, p.nascimento_uf)]] as [string, ReactNode][] },
+      { titulo: 'Capacidade civil', linhas: [['Capacidade civil', capacidade ? `${CAPACIDADES[capacidade].rotulo} (${CAPACIDADES[capacidade].regime.toLowerCase()})` : ''], ['Emancipação', p.emancipado ? 'Emancipado(a)' : '']] as [string, ReactNode][] },
       { titulo: 'Empresa', linhas: [['Natureza jurídica', V('natureza')], ['Tipo de entidade', p.tipo_entidade], ['Nome fantasia', p.nome_fantasia], ['Porte', V('porte')], ['Abertura', V('abertura')], ['Representante(s)', p.representantes]] as [string, ReactNode][] },
       { titulo: 'Endereço', linhas: [['CEP', V('cep')], ['Logradouro', [p.logradouro, p.numero].filter(Boolean).join(', ')], ['Complemento', p.complemento], ['Bairro', p.bairro], ['Município', local(p.municipio, p.uf)]] as [string, ReactNode][] },
       { titulo: 'Contato', linhas: [['Telefones', V('telefones')], ['E-mails', V('emails')]] as [string, ReactNode][] },
@@ -238,6 +252,7 @@ export function CartaoPessoa({ id, quadro, aoMudar, aoFechar, aoAbrirPessoa }: P
 
     {/* A qualificação recolhe como as outras seções (a escolha de cada usuário fica guardada). */}
     {textoQual && <Recolhivel titulo="Qualificação" icone="texto" preferencia="pessoas.cartao.qualificacao">
+      {faltaQuemAcompanha && <Aviso tipo="info">{faltaQuemAcompanha}</Aviso>}
       <div className="qualificacao" ref={qual}>{textoQual}</div>
       {/* O botão fica junto do texto que ele copia. */}
       <div className="qualificacao-acoes">

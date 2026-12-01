@@ -29,7 +29,7 @@ function existente(extra: Partial<Pessoa> = {}): Pessoa {
   return {
     id: 'p-1', codigo: '1', tipo: 'pf', nome: 'MARIA EXEMPLO DA SILVA', genero: null, nacionalidade: null, profissao: null,
     estado_civil: null, rg: null, rg_expedicao: null, nome_mae: null, nome_pai: null, nascimento: null, nascimento_municipio: null,
-    nascimento_uf: null, natureza: null, tipo_entidade: null, nome_fantasia: null, porte: null, abertura: null, representantes: null,
+    nascimento_uf: null, capacidade: null, emancipado: false, natureza: null, tipo_entidade: null, nome_fantasia: null, porte: null, abertura: null, representantes: null,
     documento: CPF, cep: null, logradouro: null, numero: null, complemento: null, bairro: null, municipio: null, uf: null,
     telefones: [], emails: [], lgpd_base: 'contrato', lgpd_consentimento: null, etapa_id: null, etapa_ordem: null,
     arquivado_em: null, arquivado_por: null, criado_por: 'u-master', criado_em: '2020-01-01T12:00:00.000Z', atualizado_por: null,

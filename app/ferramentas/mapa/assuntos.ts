@@ -91,7 +91,7 @@ export const ASSUNTOS: Assunto[] = [
       'pessoa', 'cadastro', 'vinculos', 'origemDaPessoa', 'responsaveisDaPessoa', 'conviteDaPessoa', 'clienteAoContrato',
       'BuscaPessoa', 'consultas', 'planilhaAntiga', 'consentimentoSemData', 'consentimento-sem-data',
       'pessoas', 'responsaveis-da-pessoa', 'nova-pessoa-no-cartao', 'planilha-provisoria', 'convidar-pelo-cartao', arquivo('app/e2e/quadro'), 'novo-padrao-das-secoes',
-      'exportacoes', 'lgpd_exclusao', 'cnpj_com_letras'
+      'exportacoes', 'lgpd_exclusao', 'cnpj_com_letras', 'capacidade', 'capacidade_civil', 'capacidade-civil'
     ],
     tabelas: ['pessoas', 'pessoa_historico', 'pessoa_responsaveis', 'pessoa_sigilos', 'pessoa_sigilo_acessos', 'pessoa_vinculos', 'vinculo_tipos'],
     dados: ['DadosPessoas', 'DadosSigilo', 'DadosVinculos'],
@@ -99,6 +99,7 @@ export const ASSUNTOS: Assunto[] = [
     armadilhas: [
       'A validação de cada etapa do cadastro é a tabela `VALIDACAO` de `regras/cadastro.ts` (e `AO_ENTRAR`); etapa nova = entrada nova, um componente em `paginas/novaPessoa/etapas.tsx`.',
       'Pessoa repetida se acha pelo CPF/CNPJ (`pessoaPorDocumento`) e, sem documento, pelos telefones (`pessoasPorTelefones`).',
+      'A capacidade civil da pessoa física (#444) fica em `regras/capacidade.ts` (tabela `CAPACIDADES`): a menoridade sai da data de nascimento (`capacidadeEfetiva`), e quem acompanha o incapaz é um vínculo (`VINCULO_DO_PAPEL`) lido por `acompanhantesVinculados`. Todo lugar que gera a qualificação da pessoa física passa `acompanhantes` (cartão e exportação para o Google Contatos).',
       '`improvisos/planilhaAntiga.ts` (PROVISORIO-219) manda as pessoas novas também para a planilha antiga; sai com o `e2e/planilha-provisoria.spec.ts`.',
       'Excluir pessoa apaga o nome do registro de ações (LGPD, `lgpd_exclusao`; veja [Registro de ações e LGPD](#registro)): não guarde nome de pessoa em outro lugar sem pensar na exclusão.',
       'O consentimento sem data (#409): a marca `consentimento_sem_data` do filtro "Situação do cadastro" (tabela `MARCAS` em `supabase.ts`, `falso.ts` e `paginas/Pessoas.tsx`) e a contagem `pessoasSemDataDoConsentimento`, do aviso do Início; os textos e o link ficam em `regras/consentimentoSemData.ts`. A contagem na produção (só números) é o roteiro docs/plataforma/consentimento-sem-data.md.'

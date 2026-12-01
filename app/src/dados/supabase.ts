@@ -9,6 +9,7 @@ import { normalizarEmail, RECUSA_DA_TROCA } from '../regras/conta';
 import { RECUSA_DO_DESLIGAR } from '../regras/sincronizacaoGoogle';
 import { lerResultadoDasAgendas } from '../regras/sincronizacaoDasAgendas';
 import type { AgendasGoogle, EmailDoGoogle, RecusaDasAgendas, ReuniaoDoCompromisso, SituacaoDasReunioes } from './tipos';
+import { TIPOS_DE_ACOMPANHANTE } from '../regras/capacidade';
 import { BASE_DO_CONSENTIMENTO, cnpjComLetrasNaBusca, telefoneNormal, TIPO_REPRESENTANTE } from '../regras/pessoa';
 import { caminhoDaFoto } from '../regras/foto';
 import { inicioDoDia } from '../regras/meuTempo';
@@ -43,7 +44,7 @@ import { datasDoPainel, ITENS_POR_LISTA, SEM_FASE, ULTIMOS_ANDAMENTOS } from '..
 import { contratosDaTarefa, demandasDaTarefa, papeisNaTarefa } from '../regras/tarefa';
 import { periodoDosGraficos } from '../regras/graficosDeProcessos';
 import { FUNCAO_INICIAL, nomeNaEquipe, RECUSA_DA_RESERVA } from '../regras/equipe';
-import type { ProcessoNosGraficos, TarefaNosGraficos, AvisoDePrazo, Lembrete, Mensagem, ModuloDoPrazo, PrazoDaMensagem, PrazoParado, Compromisso, FiltroCompromissos, OrdemCompromisso, PrazoNaAgenda, AndamentoDeProcesso, PrazoDeProcesso, LigacaoGoogle, ContatoParaConferir, ResultadoDaSincronizacao, SincronizacaoGoogle, RecusaDaReserva, RecusaDaTrocaDeEmail, ResultadoDaLigacao, CartaoComListas, Membro, TempoNaTarefaDoPeriodo, Comentario, Contexto, Contrato, ContratoDoCartao, Dados, Demanda, DemandaDaTarefa, DemandaLigada, EquipeDoContrato, ListaDoCartao, ModeloDeLista, NoDoModelo, DiaLancado, Etiqueta, GrupoDeColunas, ModuloComEtiquetas, Orgao, Processo, FiltroProcessos, FiltroContratos, FiltroDemandas, FiltroPessoas, FiltroTarefas, Funcao, MarcaPessoas, Ordem, OrdemComPrazo, ModuloComentado, Participacao, ParticipanteGravado, Pessoa, PessoaResumida, RepresentanteVinculado, Tarefa, TarefaLigada, Usuario } from './tipos';
+import type { ProcessoNosGraficos, TarefaNosGraficos, AvisoDePrazo, Lembrete, Mensagem, ModuloDoPrazo, PrazoDaMensagem, PrazoParado, Compromisso, FiltroCompromissos, OrdemCompromisso, PrazoNaAgenda, AndamentoDeProcesso, PrazoDeProcesso, LigacaoGoogle, ContatoParaConferir, ResultadoDaSincronizacao, SincronizacaoGoogle, RecusaDaReserva, RecusaDaTrocaDeEmail, ResultadoDaLigacao, CartaoComListas, Membro, TempoNaTarefaDoPeriodo, Comentario, Contexto, Contrato, ContratoDoCartao, Dados, Demanda, DemandaDaTarefa, DemandaLigada, EquipeDoContrato, ListaDoCartao, ModeloDeLista, NoDoModelo, DiaLancado, Etiqueta, GrupoDeColunas, ModuloComEtiquetas, Orgao, Processo, FiltroProcessos, FiltroContratos, FiltroDemandas, FiltroPessoas, FiltroTarefas, Funcao, MarcaPessoas, Ordem, OrdemComPrazo, ModuloComentado, Participacao, ParticipanteGravado, Pessoa, PessoaResumida, RepresentanteVinculado, AcompanhanteVinculado, Tarefa, TarefaLigada, Usuario } from './tipos';
 
 // Só as partes do Supabase que o SEMPER usa (login, banco e as fotos da equipe), montadas como o supabase-js faz:
 // metade do peso do pacote completo. A chave da sessão é a mesma de sempre, então quem já está
@@ -1081,6 +1082,24 @@ export const SD: Dados = {
         .select('pessoa_para, descricao, de:pessoas!pessoa_vinculos_pessoa_de_fkey(*)')
         .in('tipo_id', tipos.map((t: { id: string }) => t.id)).in('pessoa_para', ids.slice(i, i + 150)).order('criado_em'));
       for (const v of data) if (v.de) saida.push({ pj_id: v.pessoa_para, pessoa: v.de, funcao: v.descricao });
+    }
+    return saida;
+  },
+
+  // Quem acompanha cada pessoa física incapaz (#444): vínculos de representante, assistente, curador e apoiador,
+  // com o cadastro completo de quem acompanha (lado "de") e o nome do vínculo. Em lotes, para o endereço da consulta não crescer sem fim.
+  async acompanhantesVinculados(pessoaIds) {
+    const ids = [...new Set(pessoaIds)];
+    if (!ids.length) return [];
+    const { data: tipos } = await rodar(sb.from('vinculo_tipos').select('id, nome').in('nome', TIPOS_DE_ACOMPANHANTE));
+    if (!tipos.length) return [];
+    const nomes = new Map<string, string>(tipos.map((t: { id: string; nome: string }) => [t.id, t.nome]));
+    const saida: AcompanhanteVinculado[] = [];
+    for (let i = 0; i < ids.length; i += IDS_POR_LEITURA) {
+      const { data } = await rodar(sb.from('pessoa_vinculos')
+        .select('pessoa_para, tipo_id, de:pessoas!pessoa_vinculos_pessoa_de_fkey(*)')
+        .in('tipo_id', [...nomes.keys()]).in('pessoa_para', ids.slice(i, i + IDS_POR_LEITURA)).order('criado_em'));
+      for (const v of data) if (v.de) saida.push({ pessoa_id: v.pessoa_para, pessoa: v.de, tipo: nomes.get(v.tipo_id)! });
     }
     return saida;
   },
