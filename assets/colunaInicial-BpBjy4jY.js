@@ -1,0 +1,1 @@
+import{s as e}from"./posicao-DvwEjFP1.js";import{f as t}from"./tema-CSW_H4xP.js";async function n(n){let[r,i]=await Promise.all([t.colunasListar(n),t.gruposListar(n)]);return e(r,i)?.id??null}export{n as t};
