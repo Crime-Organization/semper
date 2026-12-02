@@ -4,7 +4,7 @@ import type { ParaReceber, RecebimentoGravado } from '../dados/tipos';
 import { dividirRecebimento } from './financeiro';
 import {
   avisoDaSoma, chegouAoAssinado, desmarcarSocio, periodoAtualDoSocio, cruzaOutroPeriodo, dadosDaParcela, dadosDaParcelaImportada, errosDaParcelaImportada, formDaParcelaImportada, dadosDoRecebimento, dadosDoSocio, divisaoGravada, eraSocio, errosDaParcela, errosDoFormDeRecebimento, errosDoSocio, formDaParcela, linhasDaDivisao, nomesDoRecebimento,
-  mudouAContaDasParcelas, numerarParcelas, numeroDaParcela, parcelasDoContrato, parcelasRefeitas, partesDoRecebimento, periodoDoSocio, previaDoRecebimento, recebimentoNovo, parcelaAntiga, resumoDasParcelas, situacaoDaParcela, somarMeses
+  erroDoValorMenor, mudouAContaDasParcelas, numerarParcelas, numeroDaParcela, parcelasDoContrato, parcelasRefeitas, partesDoRecebimento, periodoDoSocio, previaDoRecebimento, recebimentoNovo, parcelaAntiga, resumoDasParcelas, situacaoDaParcela, somarMeses
 } from './parcelas';
 
 const HOJE = '2026-11-10';
@@ -480,9 +480,19 @@ describe('Refazer as parcelas em aberto (#447)', () => {
     expect(parcelasRefeitas({ ...CONTRATO, valor: 1100 }, lista, HOJE)).toEqual([{ vencimento: '2027-04-30', valor: 10000 }]);
   });
 
-  it('dado o valor baixado abaixo do já recebido, quando refaz, então nenhuma nova nasce', () => {
+  it('dado o valor baixado até o já recebido, quando refaz, então nenhuma nova nasce', () => {
     // Então
-    expect(parcelasRefeitas({ ...CONTRATO, valor: 300 }, [recebida('2027-01-31', 33333), aberta('2027-02-28', 33333)], HOJE)).toEqual([]);
+    expect(parcelasRefeitas({ ...CONTRATO, valor: 333.33 }, [recebida('2027-01-31', 33333), aberta('2027-02-28', 33333)], HOJE)).toEqual([]);
+  });
+
+  it('dado 333,33 já recebidos, quando o valor baixa a 300,00 e refaz, então é recusado dizendo quanto já foi recebido (#451)', () => {
+    // Dado
+    const lista = [recebida('2027-01-31', 33333), aberta('2027-02-28', 33333)];
+    // Quando
+    const refazer = () => parcelasRefeitas({ ...CONTRATO, valor: 300 }, lista, HOJE);
+    // Então
+    expect(refazer).toThrow(erroDoValorMenor(33333));
+    expect(erroDoValorMenor(33333)).toMatch(/^O valor do contrato ficou menor que o já recebido \(R\$\s333,33\)\. Confira o valor\.$/);
   });
 
   it('dado a primeira data fora da faixa, quando refaz, então o erro diz o que conferir', () => {

@@ -64,19 +64,25 @@ type ParcelaParaRefazer = Pick<Parcela, 'vencimento' | 'valor' | 'recebimento_id
  * o que falta (valor menos descontos menos o já recebido) se divide pelas que faltam (as do contrato menos as recebidas). Sem nada
  * recebido, é como na assinatura: a entrada vale e começa no primeiro pagamento. Com algo recebido, sem entrada, a partir do vencimento
  * da primeira em aberto; sem nenhuma em aberto, do primeiro pagamento, um mês adiante por parcela recebida. Nada falta: nenhuma nova.
+ * O valor menor que o já recebido é recusado (#451): é quase sempre erro de digitação, e refazer tiraria as em aberto à toa.
  * Quem chama confere antes a categoria (o banco recusa a que não gera sozinha). Com a primeira data fora da faixa, o erro já vem pronto.
  */
 export function parcelasRefeitas(k: CamposDasParcelas, lista: ParcelaParaRefazer[], hoje: string): ParcelaNova[] {
   if (!GERA_PARCELAS[k.categoria]) return [];
   const recebidas = lista.filter(p => p.recebimento_id || p.recebida_em), abertas = lista.filter(p => !p.recebimento_id && !p.recebida_em);
-  const falta = paraCentavos(k.valor ?? 0) - paraCentavos(k.descontos ?? 0) - recebidas.reduce((s, p) => s + (p.recebido ?? p.valor), 0);
+  const recebido = recebidas.reduce((s, p) => s + (p.recebido ?? p.valor), 0);
+  const falta = paraCentavos(k.valor ?? 0) - paraCentavos(k.descontos ?? 0) - recebido;
   const primeiraAberta = abertas.map(p => p.vencimento).toSorted()[0];
   const primeiro = recebidas.length && primeiraAberta ? primeiraAberta : somarMeses(k.primeiro_pagamento ?? k.assinado_em ?? hoje, recebidas.length);
   if (primeiro < PRIMEIRA_DATA.de || primeiro > PRIMEIRA_DATA.ate) throw new Error('Confira a data do primeiro pagamento.');
-  if (falta <= 0) return [];
+  if (falta < 0) throw new Error(erroDoValorMenor(recebido));
+  if (falta === 0) return [];
   const faltam = Math.max(Math.max(k.parcelas ?? 1, 1) - recebidas.length, 1);
   return dividirEmParcelas(falta, recebidas.length ? 0 : paraCentavos(k.entrada ?? 0), faltam, primeiro);
 }
+
+/** A recusa do valor menor que o já recebido (#451), igual à de public.contrato_refazer_parcelas. */
+export const erroDoValorMenor = (recebido: number) => `O valor do contrato ficou menor que o já recebido (${fmtCentavos(recebido)}). Confira o valor.`;
 
 /** Por que o contrato assinado está sem parcelas (public.contrato_parcelas_motivo_do_vazio), e o que a seção diz. */
 export const TEXTO_SEM_PARCELAS: Record<MotivoSemParcelas, string> = {

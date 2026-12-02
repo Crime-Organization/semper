@@ -1,0 +1,5 @@
+{
+  "titulo": "Refazer as parcelas confere o valor do contrato",
+  "texto": "Se o valor novo do contrato ficar menor que o já recebido, o SEMPER não refaz as parcelas e avisa quanto já foi recebido, para você conferir o valor. Nada muda nas parcelas.",
+  "ondeAchar": "Cartão do contrato, botão Editar, Salvar; as parcelas ficam na seção Honorários."
+}

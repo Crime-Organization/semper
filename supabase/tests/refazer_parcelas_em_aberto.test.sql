@@ -2,7 +2,7 @@
 -- Padrão dos testes (Dado / Quando / Então): veja app/TESTES.md. Tudo fica numa transação desfeita no fim.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(24);
 
 -- Dado um escritório com o financeiro ligado, a responsável Ana, o advogado Beto (que não cuida do contrato), uma administradora e
 -- outro escritório com o seu administrador.
@@ -102,8 +102,14 @@ select is(pg_temp.parcelas('c0000000-0000-0000-0000-000000000002'), '1:2027-01-1
 select throws_ok($$ select public.contrato_desfazer_refazer('c0000000-0000-0000-0000-000000000002', '{}', array(select jsonb_array_elements_text(r -> 'novas'))::uuid[])
   from refeitas where contrato = 'c0000000-0000-0000-0000-000000000001' $$, null, 'Estas parcelas não são deste contrato.', 'Só parcelas do próprio contrato');
 
--- Quando o valor baixa a menos do que já foi pago, então as em aberto saem e nenhuma nasce.
+-- Quando o valor baixa a menos do que já foi pago, então o banco recusa, diz quanto já foi recebido, e nada muda (#451).
 update public.contratos set valor = 200 where id = 'c0000000-0000-0000-0000-000000000002';
+select throws_ok($$ select public.contrato_refazer_parcelas('c0000000-0000-0000-0000-000000000002') $$, null,
+  'O valor do contrato ficou menor que o já recebido (R$ 300,00). Confira o valor.', 'Valor menor que o recebido é recusado');
+select is(pg_temp.parcelas('c0000000-0000-0000-0000-000000000002'), '1:2027-01-10:30000:paga,2:2027-02-15:30000,3:2027-03-15:30000', 'Recusado, as parcelas ficam como estavam');
+
+-- Quando o valor baixa até o que já foi pago, então as em aberto saem e nenhuma nasce.
+update public.contratos set valor = 300 where id = 'c0000000-0000-0000-0000-000000000002';
 select is((select jsonb_array_length(public.contrato_refazer_parcelas('c0000000-0000-0000-0000-000000000002') -> 'novas')), 0, 'Nada falta receber: nenhuma nova');
 select is(pg_temp.parcelas('c0000000-0000-0000-0000-000000000002'), '1:2027-01-10:30000:paga', 'Só a paga fica');
 
